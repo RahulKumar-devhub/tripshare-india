@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
 const {
@@ -9,11 +9,15 @@ const {
   deleteTrip,
   joinTrip,
   leaveTrip,
-  getMyTrips
+  getMyTrips,
+  getMyHostedTrips,
+  getMyJoinedTrips
 } = require('../controllers/tripController');
 
 router.get('/', getAllTrips);
 router.get('/my', authMiddleware, getMyTrips);
+router.get('/my-hosted', authMiddleware, getMyHostedTrips);
+router.get('/my-joined', authMiddleware, getMyJoinedTrips);
 router.get('/:id', getTripById);
 router.post('/', authMiddleware, createTrip);
 router.put('/:id', authMiddleware, updateTrip);

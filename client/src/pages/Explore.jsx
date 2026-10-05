@@ -37,6 +37,7 @@ export default function Explore({
   const [experiences, setExperiences] = useState([]);
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Filters
   const [search, setSearch] = useState(initialFilters.destination || '');
@@ -55,6 +56,7 @@ export default function Explore({
 
   const fetchData = async () => {
     setLoading(true);
+    setLoadError('');
     try {
       if (activeMode === 'experiences') {
         const params = {
@@ -82,6 +84,7 @@ export default function Explore({
       }
     } catch (err) {
       console.error('Failed to load explore data:', err);
+      setLoadError('Could not reach the server. Make sure the backend is running (npm start in /server) and the database is seeded (npm run seed).');
     } finally {
       setLoading(false);
     }
@@ -253,6 +256,7 @@ export default function Explore({
         </div>
 
         {/* Content Section */}
+        {loadError && (<div className="mb-6 px-4 py-3 rounded-2xl border border-red-500/30 bg-red-500/10 text-xs text-red-300">{loadError}</div>)}
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (

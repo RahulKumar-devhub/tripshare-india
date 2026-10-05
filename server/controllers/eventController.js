@@ -4,7 +4,7 @@ const Event = require('../models/Event');
 // ?search=&city=&category=&date=&sort=price_asc|price_desc|date|rating
 const getEvents = async (req, res) => {
   try {
-    const { search, city, category, date, sort } = req.query;
+    const { search, city, category, date, sort, maxPrice, difficulty } = req.query;
     const query = {};
 
     if (search) {
@@ -15,6 +15,8 @@ const getEvents = async (req, res) => {
     }
     if (city) query.city = { $regex: `^${city}$`, $options: 'i' };
     if (category) query.category = category;
+    if (difficulty && difficulty !== 'all') query.difficulty = { $regex: `^${difficulty}$`, $options: 'i' };
+    if (maxPrice && !Number.isNaN(Number(maxPrice))) query.price = { $lte: Number(maxPrice) };
     if (date) {
       const start = new Date(date);
       const end = new Date(date);
@@ -26,7 +28,9 @@ const getEvents = async (req, res) => {
     if (sort === 'price_asc') sortOption = { price: 1 };
     if (sort === 'price_desc') sortOption = { price: -1 };
     if (sort === 'date') sortOption = { date: 1 };
-    if (sort === 'rating') sortOption = { rating: -1 };
+    if (sort === 'rating' || sort === 'rating_desc') sortOption = { rating: -1 };
+    if (sort === 'price-low') sortOption = { price: 1 };
+    if (sort === 'price-high') sortOption = { price: -1 };
 
     const events = await Event.find(query).sort(sortOption);
     res.json({ success: true, count: events.length, events });

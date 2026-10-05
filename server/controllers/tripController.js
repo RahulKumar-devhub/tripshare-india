@@ -345,6 +345,32 @@ const getMyTrips = async (req, res) => {
   }
 };
 
+// GET /api/trips/my-hosted - trips the logged-in user organizes
+const getMyHostedTrips = async (req, res) => {
+  try {
+    const trips = await Trip.find({ organizer: req.user._id })
+      .populate('organizer', 'fullName city profileImage')
+      .populate('members.user', 'fullName city profileImage')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, trips });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not fetch hosted trips.', error: err.message });
+  }
+};
+
+// GET /api/trips/my-joined - trips the logged-in user has joined (not organizer)
+const getMyJoinedTrips = async (req, res) => {
+  try {
+    const trips = await Trip.find({ organizer: { $ne: req.user._id }, 'members.user': req.user._id })
+      .populate('organizer', 'fullName city profileImage')
+      .populate('members.user', 'fullName city profileImage')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, trips });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not fetch joined trips.', error: err.message });
+  }
+};
+
 module.exports = {
   getAllTrips,
   getTripById,
@@ -353,5 +379,7 @@ module.exports = {
   deleteTrip,
   joinTrip,
   leaveTrip,
-  getMyTrips
+  getMyTrips,
+  getMyHostedTrips,
+  getMyJoinedTrips
 };
