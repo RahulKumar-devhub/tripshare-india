@@ -1,5 +1,9 @@
 # TripShare India — Full-Stack Project
 
+Note: this is a full-stack project that runs locally with the setup below; a hosted live demo is not available yet.
+
+![TripShare India architecture and features](docs/architecture.png)
+
 TripShare India helps users find Indian events, book tickets, find travel companions attending the same event, save favourite events, and split travel expenses (hotel, food, transport).
 
 Stack: **HTML/CSS/JS** frontend + **Node.js / Express** backend + **MongoDB (Mongoose)** database + **JWT + bcrypt** auth + **Multer** file uploads.
