@@ -108,7 +108,7 @@ export default function Home({
       {/* HERO: big photo, strong overlay, white headline (approved design) */}
       <section className="ts-on-photo relative overflow-hidden">
         <img
-          src="/hero.jpg"
+          src="hero.jpg"
           alt="Himalayan mountains"
           className="absolute inset-0 w-full h-full object-cover"
         />
