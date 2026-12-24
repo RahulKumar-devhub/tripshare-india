@@ -139,6 +139,7 @@ export default function SearchAutocomplete({
                     <img
                       src={d.heroImage}
                       alt={d.name}
+                      loading="lazy"
                       className="w-10 h-10 rounded-lg object-cover border border-white/10"
                     />
                     <div>

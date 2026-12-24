@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const User = require('../models/User');
+const { sendPasswordResetEmail } = require('../utils/mailer');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[0-9]{10}$/;
@@ -90,30 +91,49 @@ const getMe = async (req, res) => {
   res.json({ success: true, user: req.user.toSafeObject() });
 };
 
+// Hash a reset token before storing/comparing, so a database leak does
+// not expose usable reset tokens.
+const hashResetToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+
 // POST /api/auth/forgot-password
-// Demo-safe flow: generates a reset token and returns it directly in the
-// response instead of emailing it, since no email service is configured.
-// In production, replace the "resetToken in response" line with an email send
-// (e.g. Nodemailer + a transactional email provider) and only return a
-// generic success message to the client.
+// Security: the reset token is NEVER returned in the response (anyone who
+// knows an email could otherwise take over the account), and the response
+// is identical whether or not the account exists (no email enumeration).
+// Only the SHA256 hash of the token is stored. The raw token is emailed to
+// the user via Nodemailer/SMTP (utils/mailer.js, SMTP_* + APP_URL env vars)
+// as a link <APP_URL>/reset-password?email=...&token=<rawToken> plus a
+// paste-able token. If SMTP is not configured, the mailer logs a clear
+// warning in the server console only — the token is never logged and never
+// returned in the API response. Do NOT re-add it as a shortcut.
 const forgotPassword = async (req, res) => {
+  const genericMessage =
+    'If an account with this email exists, password reset instructions have been sent to it.';
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email: (email || '').toLowerCase() });
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'No account found with this email.' });
+    const user = email ? await User.findOne({ email: String(email).toLowerCase() }) : null;
+
+    if (user) {
+      const rawResetToken = crypto.randomBytes(32).toString('hex');
+      user.resetToken = hashResetToken(rawResetToken);
+      user.resetTokenExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
+      await user.save();
+      try {
+        await sendPasswordResetEmail({
+          to: user.email,
+          fullName: user.fullName,
+          rawToken: rawResetToken
+        });
+      } catch (mailErr) {
+        // Keep the response generic (no enumeration / no token leak);
+        // the failure detail stays in the server console.
+        console.error(
+          `[auth] Failed to send password-reset email to ${user.email}:`,
+          mailErr.message
+        );
+      }
     }
 
-    const resetToken = crypto.randomBytes(20).toString('hex');
-    user.resetToken = resetToken;
-    user.resetTokenExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
-    await user.save();
-
-    res.json({
-      success: true,
-      message: 'Reset token generated. (Demo mode: shown here instead of emailed.)',
-      resetToken
-    });
+    res.json({ success: true, message: genericMessage });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Could not process request.', error: err.message });
   }
@@ -127,9 +147,13 @@ const resetPassword = async (req, res) => {
       return res.status(400).json({ success: false, message: PASSWORD_HINT });
     }
 
+    if (!resetToken) {
+      return res.status(400).json({ success: false, message: 'Reset token is invalid or has expired.' });
+    }
+
     const user = await User.findOne({
       email: (email || '').toLowerCase(),
-      resetToken,
+      resetToken: hashResetToken(resetToken),
       resetTokenExpires: { $gt: Date.now() }
     });
 

@@ -5,11 +5,12 @@ import {
 } from 'lucide-react';
 import { storiesAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { FALLBACK_STORIES, orFallback } from '../data/fallbackData';
 
 export default function Community({ onOpenProfile, onOpenAuth }) {
   const { user, isAuthenticated, showToast } = useAuth();
   
-  const [stories, setStories] = useState([]);
+  const [stories, setStories] = useState(FALLBACK_STORIES);
   const [loading, setLoading] = useState(true);
   const [openCreateModal, setOpenCreateModal] = useState(false);
   const [activeCommentStoryId, setActiveCommentStoryId] = useState(null);
@@ -34,17 +35,16 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
     setLoading(true);
     try {
       const res = await storiesAPI.getAll();
-      if (res && res.stories) {
-        setStories(res.stories);
-      }
+      setStories(orFallback(res?.stories, FALLBACK_STORIES));
     } catch (err) {
-      console.error('Failed to load stories:', err);
+      setStories(FALLBACK_STORIES);
     } finally {
       setLoading(false);
     }
   };
 
   const handleLike = async (storyId) => {
+    if (String(storyId).startsWith('sample-')) { showToast('This is a sample story — sign up and share your own!', 'info'); return; }
     if (!isAuthenticated) {
       onOpenAuth();
       return;
@@ -197,21 +197,21 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
                       className="flex items-center gap-3 cursor-pointer group"
                     >
                       <img
-                        src={story.author?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
+                        src={story.author?.avatar || story.author?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
                         alt={story.author?.name}
                         className="w-11 h-11 rounded-full object-cover border border-white/10 group-hover:border-saffron-500 transition-colors"
                       />
                       <div>
                         <div className="flex items-center gap-1.5">
                           <h4 className="text-sm font-bold text-white group-hover:text-saffron-400 transition-colors">
-                            {story.author?.name || 'Fellow Traveler'}
+                            {story.author?.name || story.author?.fullName || 'Fellow Traveler'}{story.isSample ? ' • Sample story' : ''}
                           </h4>
                           <ShieldCheck className="w-3.5 h-3.5 text-saffron-400" />
                         </div>
                         <div className="flex items-center gap-2 text-xs text-neutral-400">
                           <span className="flex items-center gap-1 text-saffron-300">
                             <MapPin className="w-3 h-3" />
-                            {story.location || 'India'}
+                            {story.location || story.destination || 'India'}
                           </span>
                           <span>•</span>
                           <span>{new Date(story.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>

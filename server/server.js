@@ -20,6 +20,8 @@ const contactRoutes = require('./routes/contactRoutes');
 const stayRoutes = require('./routes/stayRoutes');
 const messageRoutes = require('./routes/messageRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const aiRoutes = require('./routes/aiRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 
 const app = express();
 
@@ -33,6 +35,9 @@ process.on('unhandledRejection', (reason, promise) => {
 
 // --- Core middleware ---
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || '*' }));
+// Razorpay webhook signature is HMAC over the RAW body, so this path must
+// get raw parsing BEFORE the global JSON parser consumes the stream.
+app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -57,6 +62,8 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/stays', stayRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Health check
 app.get('/api/health', (req, res) =>

@@ -58,9 +58,9 @@ export default function BuddyCard({
         display: 'flex',
         flexDirection: 'column',
         gap: '1.25rem',
-        background: '#0d1322',
+        background: '#ffffff',
         position: 'relative',
-        border: compatibility >= 85 ? '1px solid rgba(255, 107, 53, 0.35)' : '1px solid var(--border-subtle)'
+        border: compatibility >= 85 ? '1px solid rgba(255, 51, 85, 0.35)' : '1px solid var(--border-subtle)'
       }}
     >
       {/* Top Header: Avatar + Info + Dynamic Compatibility Gauge */}
@@ -74,7 +74,7 @@ export default function BuddyCard({
               width: '56px',
               height: '56px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #ff7e47 0%, #f25c05 100%)',
+              background: 'linear-gradient(135deg, #ff5c7a 0%, #FF3355 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -107,7 +107,7 @@ export default function BuddyCard({
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '2px' }}>
               <MapPin size={13} color="var(--saffron)" />
-              <span>{user.city}</span>
+              <span>{user.city}{user.isSample ? ' • Sample profile' : ''}</span>
               <span>·</span>
               <span style={{ color: 'var(--azure)', fontWeight: 600 }}>{user.travelStyle}</span>
             </div>
@@ -121,7 +121,7 @@ export default function BuddyCard({
               width: '52px',
               height: '52px',
               borderRadius: '50%',
-              background: `conic-gradient(var(--saffron) ${compatibility}%, rgba(255, 255, 255, 0.08) 0)`,
+              background: `conic-gradient(var(--saffron) ${compatibility}%, #E8ECF2 0)`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -132,7 +132,7 @@ export default function BuddyCard({
               width: '42px',
               height: '42px',
               borderRadius: '50%',
-              background: '#0d1322',
+              background: '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -159,7 +159,7 @@ export default function BuddyCard({
       )}
 
       {/* Why You Match Breakdown (Real Database Reasons) */}
-      <div style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+      <div style={{ background: '#F7F8FA', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
         <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--saffron)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.45rem' }}>
           <Sparkles size={13} />
           <span>Why you match</span>
@@ -186,7 +186,7 @@ export default function BuddyCard({
               key={i}
               className="badge-chip"
               style={{
-                background: commonInterests.includes(interest) ? 'rgba(0, 180, 216, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                background: commonInterests.includes(interest) ? 'rgba(0, 180, 216, 0.15)' : '#FFF1F4',
                 color: commonInterests.includes(interest) ? '#38bdf8' : 'var(--text-muted)',
                 border: commonInterests.includes(interest) ? '1px solid rgba(0, 180, 216, 0.3)' : '1px solid var(--border-subtle)',
                 fontSize: '0.72rem'

@@ -1,5 +1,32 @@
-﻿node_modules/
+# Dependencies
+node_modules/
+
+# Secrets / environment — never commit real values.
+# (server/.env.example is the documented template and IS committed.)
 .env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Generated local credentials (never commit)
+server/.admin-credentials.local.txt
+.admin-credentials.local.txt
+*.local.txt
+
+# Build output
 dist/
+client/dist/
+
+# User uploads (keep the placeholder so the folder exists)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Logs / OS / editor
 *.log
 .DS_Store
+
+# Hosting CLI state
+.vercel
+.netlify

@@ -6,8 +6,11 @@ import {
   BedDouble, Clock, Navigation, CheckCircle2, Shield, DollarSign
 } from 'lucide-react';
 import ThreeHeroGlobe, { DESTINATIONS, POPULAR_ROUTES } from '../components/ThreeHeroGlobe';
-import SearchAutocomplete from '../components/SearchAutocomplete';
-import { tripsAPI, destinationsAPI, buddiesAPI, storiesAPI, staysAPI, experiencesAPI, formatMoney } from '../services/api';
+import DestinationSearchInput from '../components/DestinationSearchInput';
+import TripCard from '../components/TripCard';
+import { tripsAPI, destinationsAPI, buddiesAPI, storiesAPI, staysAPI, experiencesAPI, formatMoney, formatDate } from '../services/api';
+import { FALLBACK_TRIPS, FALLBACK_EXPERIENCES, FALLBACK_BUDDIES, FALLBACK_STAYS, FALLBACK_STORIES, FALLBACK_STATS, orFallback } from '../data/fallbackData';
+import { topDestinations, mergeDestinations } from '../data/destinationUtils';
 
 export default function Home({ 
   onOpenTripDetail, 
@@ -19,12 +22,14 @@ export default function Home({
   onOpenDestinationDetail,
   onOpenExperienceDetail
 }) {
-  const [featuredTrips, setFeaturedTrips] = useState([]);
-  const [featuredBuddies, setFeaturedBuddies] = useState([]);
-  const [featuredDestinations, setFeaturedDestinations] = useState([]);
-  const [featuredStays, setFeaturedStays] = useState([]);
-  const [featuredExperiences, setFeaturedExperiences] = useState([]);
-  const [stories, setStories] = useState([]);
+  // Start from sample/showcase content so no section is ever blank;
+  // live API data replaces it when the backend has data.
+  const [featuredTrips, setFeaturedTrips] = useState(FALLBACK_TRIPS.slice(0, 3));
+  const [featuredBuddies, setFeaturedBuddies] = useState(FALLBACK_BUDDIES.slice(0, 3));
+  const [featuredDestinations, setFeaturedDestinations] = useState(topDestinations(6));
+  const [featuredStays, setFeaturedStays] = useState(FALLBACK_STAYS.slice(0, 4));
+  const [featuredExperiences, setFeaturedExperiences] = useState(FALLBACK_EXPERIENCES.slice(0, 4));
+  const [stories, setStories] = useState(FALLBACK_STORIES.slice(0, 4));
   const [loading, setLoading] = useState(true);
 
   // Integrated Hero Search Panel State
@@ -55,12 +60,18 @@ export default function Home({
         storiesAPI.getAll({ limit: 2 })
       ]);
 
-      if (tripsRes.status === 'fulfilled' && tripsRes.value.trips) setFeaturedTrips(tripsRes.value.trips.slice(0, 3));
-      if (buddiesRes.status === 'fulfilled' && buddiesRes.value.buddies) setFeaturedBuddies(buddiesRes.value.buddies.slice(0, 3));
-      if (destsRes.status === 'fulfilled' && destsRes.value.destinations) setFeaturedDestinations(destsRes.value.destinations.slice(0, 6));
-      if (staysRes.status === 'fulfilled' && staysRes.value.stays) setFeaturedStays(staysRes.value.stays.slice(0, 4));
-      if (expRes.status === 'fulfilled' && expRes.value.events) setFeaturedExperiences(expRes.value.events.slice(0, 4));
-      if (storiesRes.status === 'fulfilled' && storiesRes.value.stories) setStories(storiesRes.value.stories.slice(0, 2));
+      const val = (r, key) => (r.status === 'fulfilled' ? r.value?.[key] : null);
+      setFeaturedTrips(orFallback(val(tripsRes, 'trips'), FALLBACK_TRIPS).slice(0, 3));
+      setFeaturedBuddies(orFallback(val(buddiesRes, 'buddies'), FALLBACK_BUDDIES).slice(0, 3));
+      const apiDests = val(destsRes, 'destinations') || [];
+      setFeaturedDestinations(
+        apiDests.length
+          ? mergeDestinations(apiDests).sort((a, b) => b.rating - a.rating).slice(0, 6)
+          : topDestinations(6)
+      );
+      setFeaturedStays(orFallback(val(staysRes, 'stays'), FALLBACK_STAYS).slice(0, 4));
+      setFeaturedExperiences(orFallback(val(expRes, 'events'), FALLBACK_EXPERIENCES).slice(0, 4));
+      setStories(orFallback(val(storiesRes, 'stories'), FALLBACK_STORIES).slice(0, 4));
     } catch (err) {
       console.error('Failed to load home data:', err);
     } finally {
@@ -93,166 +104,168 @@ export default function Home({
   };
 
   return (
-    <div className="min-h-screen bg-[#060910] text-white">
-      {/* SECTION B: 3D CINEMATIC TRAVEL HERO */}
-      <section className="relative pt-28 pb-16 overflow-hidden border-b border-white/5">
-        {/* Ambient atmospheric backdrop */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[550px] bg-gradient-to-tr from-saffron-600/15 via-azure-500/10 to-transparent blur-[160px] rounded-full pointer-events-none -z-10" />
+    <div className="min-h-screen bg-white text-[#14181F]">
+      {/* HERO: big photo, strong overlay, white headline (approved design) */}
+      <section className="ts-on-photo relative overflow-hidden">
+        <img
+          src="/hero.jpg"
+          alt="Himalayan mountains"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/40 to-black/65" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-36 pb-40 text-center">
+          <div data-hero-reveal className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/30 text-sm font-semibold text-white mb-6 backdrop-blur-md">
+            <Sparkles className="w-4 h-4" />
+            <span>India's Co-Travel &amp; Buddy Community</span>
+          </div>
+          <h1
+            data-hero-reveal
+            className="text-4xl sm:text-6xl font-display font-extrabold tracking-tight leading-[1.08] text-white mb-5"
+            style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
+          >
+            Your Journey Starts<br />Before You Go
+          </h1>
+          <p
+            data-hero-reveal
+            className="text-base sm:text-lg font-semibold text-white max-w-2xl mx-auto mb-8 leading-relaxed"
+            style={{ textShadow: '0 1px 10px rgba(0,0,0,0.6)' }}
+          >
+            Join group trips, find a travel buddy who matches your vibe, book stays and split every rupee fairly across India.
+          </p>
+          <button
+            data-hero-reveal
+            onClick={() => onNavigate && onNavigate('explore')}
+            className="ts-btn bg-white text-[#14181F] font-bold px-8 py-3.5 rounded-full text-sm shadow-xl hover:bg-[#FFF1F4]"
+          >
+            View Trips
+          </button>
+        </div>
+      </section>
 
+      {/* SEARCH CARD: white card below hero, no overlap with headline */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div data-hero-reveal className="relative z-10 -mt-24 bg-white border border-[#E8ECF2] rounded-3xl shadow-[0_22px_50px_rgba(20,24,31,0.16)] p-5 sm:p-6">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold border-b border-[#EEF1F5] pb-3 mb-5">
+            <span className="text-saffron-500 border-b-2 border-saffron-500 pb-2 -mb-[13px]">Group Trips</span>
+            <button onClick={() => onNavigate && onNavigate('buddies')} className="text-[#7A8494] hover:text-[#14181F]">Buddies</button>
+            <button onClick={() => onNavigate && onNavigate('stays')} className="text-[#7A8494] hover:text-[#14181F]">Stays</button>
+            <button onClick={() => onNavigate && onNavigate('expenses')} className="text-[#7A8494] hover:text-[#14181F]">Expenses</button>
+          </div>
+          <form onSubmit={handleExecuteHeroSearch}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label className="text-sm font-semibold text-[#5B6575] block mb-1.5">From</label>
+                <DestinationSearchInput value={fromCity} onChange={setFromCity} placeholder="Departure City" />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-[#5B6575] block mb-1.5">To (Destination)</label>
+                <DestinationSearchInput
+                  value={toCity}
+                  onChange={setToCity}
+                  onPick={(dest) => onOpenDestinationDetail && onOpenDestinationDetail(dest.slug)}
+                  placeholder="Try Kanyakumari, Hampi, Tawang…"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-[#5B6575] block mb-1.5">Travel Dates</label>
+                <input
+                  type="date"
+                  value={travelDate}
+                  onChange={(e) => setTravelDate(e.target.value)}
+                  className="w-full px-4 py-3 bg-white border border-[#E3E8EF] rounded-full text-sm text-[#14181F] focus:border-saffron-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-[#5B6575] block mb-1.5">Explorers</label>
+                <select
+                  value={travellers}
+                  onChange={(e) => setTravellers(Number(e.target.value))}
+                  className="w-full px-4 py-3 bg-white border border-[#E3E8EF] rounded-full text-sm text-[#14181F] focus:border-saffron-500 focus:outline-none"
+                >
+                  <option value={1}>1 Solo</option>
+                  <option value={2}>2 Duo</option>
+                  <option value={4}>4 Group</option>
+                  <option value={6}>6+ Crew</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-semibold text-[#5B6575] block mb-1.5">Travel Style</label>
+                <select
+                  value={travelStyle}
+                  onChange={(e) => setTravelStyle(e.target.value)}
+                  className="w-full px-4 py-3 bg-white border border-[#E3E8EF] rounded-full text-sm text-[#14181F] focus:border-saffron-500 focus:outline-none"
+                >
+                  <option value="Adventure">Adventure</option>
+                  <option value="Backpacker">Backpacker</option>
+                  <option value="Cultural">Cultural</option>
+                  <option value="Roadtripper">Roadtripper</option>
+                  <option value="Luxury">Luxury</option>
+                </select>
+              </div>
+            </div>
+            <div className="pt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                className="btn-saffron flex-1 min-w-[220px] py-3.5 px-6 rounded-full text-sm font-bold flex items-center justify-center gap-2 shadow-saffron"
+              >
+                <Search className="w-4 h-4" />
+                <span>Search trips to {toCity}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate && onNavigate('buddies', { destination: toCity })}
+                className="btn-outline py-3.5 px-6 rounded-full text-sm font-semibold flex items-center gap-2"
+              >
+                <Users className="w-4 h-4 text-saffron-500" />
+                <span>Find Buddy</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {/* Category chips */}
+        <div className="flex flex-wrap items-center gap-2 pt-8">
+          <button onClick={() => onNavigate && onNavigate('destinations')} className="px-5 py-2 rounded-full border-[1.5px] border-saffron-500 text-saffron-500 text-sm font-bold">All Places</button>
+          <button onClick={() => onNavigate && onNavigate('explore')} className="px-4 py-2 rounded-full text-sm font-semibold text-[#3D4654] hover:bg-[#F2F4F7]">Mountains</button>
+          <button onClick={() => onNavigate && onNavigate('explore')} className="px-4 py-2 rounded-full text-sm font-semibold text-[#3D4654] hover:bg-[#F2F4F7]">Beaches</button>
+          <button onClick={() => onNavigate && onNavigate('buddies')} className="px-4 py-2 rounded-full text-sm font-semibold text-[#3D4654] hover:bg-[#F2F4F7]">Solo</button>
+          <button onClick={() => onNavigate && onNavigate('explore')} className="px-4 py-2 rounded-full text-sm font-semibold text-[#3D4654] hover:bg-[#F2F4F7]">Adventure</button>
+        </div>
+      </div>
+
+      {/* 3D globe kept as its own light section */}
+      <section className="py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left Hero Narrative & Integrated Search Panel */}
-            <div className="lg:col-span-6 z-10">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold uppercase tracking-wider text-saffron-400 mb-5 backdrop-blur-md">
-                <Sparkles className="w-3.5 h-3.5 text-saffron-400 animate-pulse" />
-                <span>India's Co-Travel & Expedition Command Center</span>
-              </div>
-
-              <h1 className="text-4xl sm:text-6xl font-display font-extrabold tracking-tight leading-[1.08] mb-4">
-                Travel Beyond <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-saffron-400 via-amber-300 to-azure-400">
-                  Boundaries.
-                </span>
-              </h1>
-
-              <p className="text-sm sm:text-base text-white/70 max-w-lg mb-6 leading-relaxed">
-                Connect with verified travel companions, book boutique alpine stays and guided treks, and split group expenses seamlessly across India.
-              </p>
-
-              {/* Integrated Travel Search Panel */}
-              <div className="bg-[#0c111d]/95 border border-white/15 backdrop-blur-xl p-5 rounded-3xl shadow-2xl space-y-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-white/50 block">
-                  Interactive Route Planner
-                </span>
-
-                <form onSubmit={handleExecuteHeroSearch} className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-[11px] text-white/50 block mb-1">From</label>
-                      <div className="relative">
-                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-saffron-400" />
-                        <input
-                          type="text"
-                          value={fromCity}
-                          onChange={(e) => setFromCity(e.target.value)}
-                          placeholder="Departure City"
-                          className="w-full pl-8 pr-3 py-2 bg-[#060910] border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:border-saffron-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-white/50 block mb-1">To (Destination)</label>
-                      <div className="relative">
-                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-azure-400" />
-                        <input
-                          type="text"
-                          value={toCity}
-                          onChange={(e) => setToCity(e.target.value)}
-                          placeholder="Destination"
-                          className="w-full pl-8 pr-3 py-2 bg-[#060910] border border-white/10 rounded-xl text-xs text-white placeholder-white/40 focus:border-azure-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="text-[11px] text-white/50 block mb-1">Travel Dates</label>
-                      <input
-                        type="date"
-                        value={travelDate}
-                        onChange={(e) => setTravelDate(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#060910] border border-white/10 rounded-xl text-xs text-white focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-white/50 block mb-1">Explorers</label>
-                      <select
-                        value={travellers}
-                        onChange={(e) => setTravellers(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-[#060910] border border-white/10 rounded-xl text-xs text-white focus:outline-none"
-                      >
-                        <option value={1}>1 Solo</option>
-                        <option value={2}>2 Duo</option>
-                        <option value={4}>4 Group</option>
-                        <option value={6}>6+ Crew</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-white/50 block mb-1">Travel Style</label>
-                      <select
-                        value={travelStyle}
-                        onChange={(e) => setTravelStyle(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#060910] border border-white/10 rounded-xl text-xs text-white focus:outline-none"
-                      >
-                        <option value="Adventure">Adventure</option>
-                        <option value="Backpacker">Backpacker</option>
-                        <option value="Cultural">Cultural</option>
-                        <option value="Roadtripper">Roadtripper</option>
-                        <option value="Luxury">Luxury</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 flex items-center gap-3">
-                    <button
-                      type="submit"
-                      className="flex-1 btn-saffron py-3 px-5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-saffron"
-                    >
-                      <Search className="w-4 h-4" />
-                      <span>Plan Your Trip to {toCity}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onNavigate && onNavigate('buddies', { destination: toCity })}
-                      className="btn-outline py-3 px-4 rounded-2xl text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Users className="w-4 h-4 text-saffron-400" />
-                      <span>Find Buddy</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            {/* Right: 3D Interactive Three.js Globe Command Center */}
-            <div className="lg:col-span-6">
-              <ThreeHeroGlobe
-                onSelectRoute={handleSelectRouteFromGlobe}
-                onSelectDestination={handleSelectDestinationFromGlobe}
-              />
-            </div>
+          <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-[#14181F] mb-2">Live Travel Network</h2>
+          <p className="text-sm text-[#5B6575] mb-6">Tap a route or destination on the globe to set your search.</p>
+          <div className="bg-white border border-[#E8ECF2] rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(20,24,31,0.08)]">
+            <ThreeHeroGlobe
+              onSelectRoute={handleSelectRouteFromGlobe}
+              onSelectDestination={handleSelectDestinationFromGlobe}
+            />
           </div>
         </div>
       </section>
 
-      {/* SECTION C: LIVE TRAVEL NETWORK TELEMETRY */}
-      <section className="py-10 border-b border-white/5 bg-[#080d17]">
+      {/* SECTION C: STATS */}
+      <section className="py-10 bg-white border-b border-[#EEF1F5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
-              <span className="text-2xl sm:text-3xl font-extrabold text-white font-mono block">18,400+</span>
-              <span className="text-xs text-white/50">Active Explorers Across India</span>
-            </div>
-
-            <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
-              <span className="text-2xl sm:text-3xl font-extrabold text-saffron-400 font-mono block">120+</span>
-              <span className="text-xs text-white/50">Live Travel Corridors</span>
-            </div>
-
-            <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
-              <span className="text-2xl sm:text-3xl font-extrabold text-azure-400 font-mono block">94.8%</span>
-              <span className="text-xs text-white/50">Buddy Match Success Rate</span>
-            </div>
-
-            <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
-              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono block">100%</span>
-              <span className="text-xs text-white/50">Government ID Verified Profiles</span>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            {FALLBACK_STATS.map((stat) => {
+              const match = String(stat.value).match(/^([\d.]+)(.*)$/);
+              return (
+                <div key={stat.label} className="ts-card p-5 bg-[#FFF7F9] rounded-2xl border border-[#F6E3E9]">
+                  <span
+                    data-count={match ? match[1] : undefined}
+                    data-count-suffix={match ? match[2] : undefined}
+                    className="text-2xl sm:text-3xl font-extrabold text-[#FF3355] block"
+                  >
+                    {stat.value}
+                  </span>
+                  <span className="text-sm text-[#5B6575]">{stat.label}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -274,7 +287,7 @@ export default function Home({
               onClick={() => onNavigate && onNavigate('destinations')}
               className="btn-outline text-xs py-2 px-4 rounded-xl flex items-center gap-1.5"
             >
-              <span>View All 28 States</span>
+              <span>View All 110+ Places</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -284,11 +297,12 @@ export default function Home({
               <div
                 key={dest._id || dest.slug}
                 onClick={() => onOpenDestinationDetail && onOpenDestinationDetail(dest.slug)}
-                className="group relative h-80 rounded-3xl overflow-hidden cursor-pointer border border-white/10 shadow-2xl hover:border-saffron-500/50 transition-all duration-300 flex flex-col justify-end p-6"
+                className="ts-card ts-on-photo group relative h-80 rounded-3xl overflow-hidden cursor-pointer border border-white/10 shadow-2xl hover:border-saffron-500/50 flex flex-col justify-end p-6"
               >
                 <img
                   src={dest.heroImage}
                   alt={dest.name}
+                  loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
@@ -298,8 +312,8 @@ export default function Home({
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-saffron-500 text-white">
                       {dest.category}
                     </span>
-                    <span className="text-xs font-bold text-white/80 font-mono">
-                      Avg. {formatMoney(dest.averageBudgetPerDay || 2500)}/day
+                    <span className="text-xs font-bold text-white/80">
+                      ★ {Number(dest.rating || 4.7).toFixed(1)} • {dest.state}
                     </span>
                   </div>
 
@@ -322,6 +336,32 @@ export default function Home({
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* SECTION D2: GROUP TRIPS */}
+      <section className="py-20 border-b border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between mb-10 flex-wrap gap-4">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-saffron-400 block mb-1">Community Group Trips</span>
+              <h2 className="text-2xl sm:text-4xl font-display font-extrabold text-white">Trips You Can Join</h2>
+            </div>
+            <button onClick={() => onNavigate && onNavigate('explore', { mode: 'trips' })} className="btn-outline text-xs py-2 px-4 rounded-xl flex items-center gap-1.5">
+              <span>Explore All Trips</span><ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featuredTrips.map((trip) => (
+              <div key={trip._id} className="relative">
+                {trip.isSample && (
+                  <span className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full bg-white text-[#14181F] text-xs font-bold shadow">Sample trip</span>
+                )}
+                <TripCard trip={trip} onSelect={(t) => onOpenTripDetail && onOpenTripDetail(t)} />
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-[#7A8494] mt-4">Prices are per person; seats and dates are shown on each trip card.</p>
         </div>
       </section>
 
@@ -351,7 +391,7 @@ export default function Home({
             {featuredExperiences.map((exp) => (
               <div
                 key={exp._id}
-                className="group bg-[#0c111d] border border-white/10 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between hover:border-azure-500/40 transition-all"
+                className="ts-card group bg-[#0c111d] border border-white/10 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between hover:border-azure-500/40"
               >
                 <div>
                   <div className="relative h-44 overflow-hidden">
@@ -361,7 +401,7 @@ export default function Home({
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <span className="absolute bottom-3 left-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 backdrop-blur-md text-white border border-white/10">
-                      {exp.category}
+                      {exp.category}{exp.isSample ? ' • Sample' : ''}
                     </span>
                   </div>
 
@@ -462,7 +502,7 @@ export default function Home({
               {featuredBuddies.map((buddy) => (
                 <div
                   key={buddy._id}
-                  className="p-5 bg-[#0c111d] border border-white/10 rounded-3xl shadow-xl flex items-center justify-between flex-wrap gap-4 hover:border-saffron-500/30 transition-all"
+                  className="ts-card p-5 bg-[#0c111d] border border-white/10 rounded-3xl shadow-xl flex items-center justify-between flex-wrap gap-4 hover:border-saffron-500/30"
                 >
                   <div className="flex items-center gap-4">
                     <img
@@ -472,11 +512,11 @@ export default function Home({
                     />
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="text-base font-bold text-white">{buddy.fullName}</h3>
+                        <h3 className="text-base font-bold text-[#14181F]">{buddy.fullName || buddy.name}</h3>
                         {buddy.verified && <ShieldCheck className="w-4 h-4 text-emerald-400" />}
                       </div>
-                      <p className="text-xs text-white/50">
-                        {buddy.city} • Style: <span className="text-saffron-400">{buddy.travelStyle}</span>
+                      <p className="text-xs text-[#5B6575]">
+                        {buddy.city} • Style: <span className="text-saffron-400">{buddy.travelStyle}</span>{buddy.isSample ? ' • Sample profile' : ''}
                       </p>
                       <div className="flex items-center gap-1.5 mt-2">
                         {(buddy.interests || ['Mountains', 'Trekking']).slice(0, 3).map((int) => (
@@ -533,7 +573,7 @@ export default function Home({
             {featuredStays.map((stay) => (
               <div
                 key={stay._id}
-                className="bg-[#0c111d] border border-white/10 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between hover:border-emerald-500/40 transition-all group"
+                className="ts-card bg-[#0c111d] border border-white/10 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between hover:border-emerald-500/40 group"
               >
                 <div>
                   <div className="relative h-44 overflow-hidden">
@@ -543,7 +583,7 @@ export default function Home({
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <span className="absolute bottom-3 left-3 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 backdrop-blur-md text-white border border-white/10">
-                      {stay.propertyType}
+                      {stay.propertyType}{stay.isSample ? ' • Sample' : ''}
                     </span>
                   </div>
 
@@ -673,7 +713,7 @@ export default function Home({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 bg-[#0c111d] border border-white/10 rounded-3xl space-y-3">
+            <div className="ts-card p-6 bg-[#0c111d] border border-white/10 rounded-3xl space-y-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
                 <ShieldCheck className="w-5 h-5" />
               </div>
@@ -683,7 +723,7 @@ export default function Home({
               </p>
             </div>
 
-            <div className="p-6 bg-[#0c111d] border border-white/10 rounded-3xl space-y-3">
+            <div className="ts-card p-6 bg-[#0c111d] border border-white/10 rounded-3xl space-y-3">
               <div className="w-10 h-10 rounded-xl bg-saffron-500/10 text-saffron-400 flex items-center justify-center border border-saffron-500/20">
                 <Users className="w-5 h-5" />
               </div>
@@ -693,7 +733,7 @@ export default function Home({
               </p>
             </div>
 
-            <div className="p-6 bg-[#0c111d] border border-white/10 rounded-3xl space-y-3">
+            <div className="ts-card p-6 bg-[#0c111d] border border-white/10 rounded-3xl space-y-3">
               <div className="w-10 h-10 rounded-xl bg-azure-500/10 text-azure-400 flex items-center justify-center border border-azure-500/20">
                 <ShieldAlert className="w-5 h-5" />
               </div>
@@ -725,23 +765,23 @@ export default function Home({
             {stories.map((story) => (
               <div
                 key={story._id}
-                className="p-6 sm:p-8 bg-[#0c111d] border border-white/10 rounded-3xl shadow-2xl space-y-4"
+                className="ts-card p-6 sm:p-8 bg-[#0c111d] border border-white/10 rounded-3xl shadow-2xl space-y-4"
               >
                 <div className="flex items-center gap-3">
                   <img
                     src={story.author?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
-                    alt={story.author?.fullName}
+                    alt={story.author?.fullName || story.author?.name || 'Fellow Traveller'}
                     className="w-11 h-11 rounded-full object-cover border border-white/15"
                   />
                   <div>
-                    <h3 className="text-sm font-bold text-white">{story.author?.fullName}</h3>
-                    <p className="text-[11px] text-white/50">{story.destination} • {story.tripDuration}</p>
+                    <h3 className="text-sm font-bold text-white">{story.author?.fullName || story.author?.name || 'Fellow Traveller'}</h3>
+                    <p className="text-[11px] text-white/50">{story.destination || story.location} • {story.tripDuration || 'Trip story'}</p>
                   </div>
                 </div>
 
                 <h4 className="text-lg font-bold text-white">{story.title}</h4>
                 <p className="text-xs text-white/70 leading-relaxed italic">
-                  "{story.excerpt}"
+                  "{story.excerpt || story.content}"
                 </p>
 
                 <div className="pt-2 flex items-center justify-between text-xs text-white/50 border-t border-white/5">

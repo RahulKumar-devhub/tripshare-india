@@ -4,24 +4,24 @@
 
 /* TripShare India — Design System & Visual Identity */
 :root {
-  --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Inter', sans-serif;
 
   /* Colors */
-  --bg-deep: #060910;
-  --bg-surface: #0c111c;
-  --bg-card: #111827;
-  --bg-card-hover: #182235;
-  --bg-elevated: #1e293b;
+  --bg-deep: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f7f8fa;
+  --bg-elevated: #f2f4f7;
 
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-active: rgba(255, 107, 53, 0.4);
-  --border-focus: #ff6b35;
+  --border-subtle: #e8ecf2;
+  --border-active: rgba(255, 51, 85, 0.45);
+  --border-focus: #FF3355;
 
-  --saffron: #ff6b35;
-  --saffron-dark: #e8590c;
-  --saffron-glow: rgba(255, 107, 53, 0.25);
+  --saffron: #FF3355;
+  --saffron-dark: #e0244d;
+  --saffron-glow: rgba(255, 51, 85, 0.25);
   
   --azure: #00b4d8;
   --azure-dark: #0077b6;
@@ -31,16 +31,16 @@
   --gold: #f59e0b;
   --rose: #f43f5e;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: #14181F;
+  --text-secondary: #5b6575;
+  --text-muted: #7a8494;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --shadow-saffron: 0 8px 28px rgba(255, 107, 53, 0.25);
+  --shadow-sm: 0 2px 8px rgba(20, 24, 31, 0.08);
+  --shadow-md: 0 8px 24px rgba(20, 24, 31, 0.12);
+  --shadow-lg: 0 16px 40px rgba(20, 24, 31, 0.16);
+  --shadow-saffron: 0 8px 28px rgba(255, 51, 85, 0.25);
 
-  --glass-bg: rgba(12, 17, 28, 0.85);
+  --glass-bg: rgba(255, 255, 255, 0.92);
   --glass-blur: blur(16px);
   --radius-sm: 8px;
   --radius-md: 14px;
@@ -56,7 +56,7 @@
 
 html {
   scroll-behavior: smooth;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -76,11 +76,11 @@ body {
   background: var(--bg-deep);
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #c9d2de;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #a9b6c6;
 }
 
 h1, h2, h3, h4, .font-display {
@@ -91,13 +91,13 @@ h1, h2, h3, h4, .font-display {
 }
 
 .gradient-text {
-  background: linear-gradient(135deg, #ffffff 30%, #ff9e79 100%);
+  background: linear-gradient(135deg, #14181F 30%, #FF3355 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .gradient-saffron {
-  background: linear-gradient(135deg, #ff8c5a 0%, #ff521b 100%);
+  background: linear-gradient(135deg, #ff5c7a 0%, #FF3355 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -137,16 +137,16 @@ h1, h2, h3, h4, .font-display {
 
 .card-elevated:hover {
   transform: translateY(-4px);
-  border-color: rgba(255, 107, 53, 0.3);
+  border-color: rgba(255, 51, 85, 0.35);
   box-shadow: var(--shadow-md);
 }
 
 .btn-saffron {
-  background: linear-gradient(135deg, #ff7e47 0%, #f25c05 100%);
+  background: #FF3355;
   color: #ffffff;
   font-weight: 600;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   padding: 0.7rem 1.4rem;
   cursor: pointer;
   display: inline-flex;
@@ -160,7 +160,7 @@ h1, h2, h3, h4, .font-display {
 .btn-saffron:hover {
   filter: brightness(1.1);
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 6px 20px rgba(255, 51, 85, 0.4);
 }
 
 .btn-saffron:disabled {
@@ -170,11 +170,11 @@ h1, h2, h3, h4, .font-display {
 }
 
 .btn-outline {
-  background: rgba(255, 255, 255, 0.04);
+  background: #ffffff;
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   font-weight: 600;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   padding: 0.7rem 1.4rem;
   cursor: pointer;
   display: inline-flex;
@@ -185,8 +185,8 @@ h1, h2, h3, h4, .font-display {
 }
 
 .btn-outline:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: #f7f8fa;
+  border-color: #c9d2de;
 }
 
 .btn-ghost {
@@ -206,7 +206,7 @@ h1, h2, h3, h4, .font-display {
 
 .input-field {
   width: 100%;
-  background: #080d16;
+  background: #ffffff;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
@@ -228,26 +228,26 @@ h1, h2, h3, h4, .font-display {
   gap: 0.35rem;
   padding: 0.3rem 0.75rem;
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .badge-saffron {
-  background: rgba(255, 107, 53, 0.15);
-  color: #ff8c5a;
-  border: 1px solid rgba(255, 107, 53, 0.3);
+  background: rgba(255, 51, 85, 0.1);
+  color: #e0244d;
+  border: 1px solid rgba(255, 51, 85, 0.3);
 }
 
 .badge-azure {
-  background: rgba(0, 180, 216, 0.15);
-  color: #38bdf8;
+  background: rgba(0, 119, 182, 0.1);
+  color: #0077b6;
   border: 1px solid rgba(0, 180, 216, 0.3);
 }
 
 .badge-emerald {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
+  background: rgba(14, 124, 107, 0.1);
+  color: #0e7c6b;
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
@@ -269,7 +269,7 @@ h1, h2, h3, h4, .font-display {
   gap: 0.75rem;
   padding: 0.9rem 1.25rem;
   border-radius: var(--radius-md);
-  background: #111827;
+  background: #ffffff;
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-size: 0.9rem;
@@ -289,7 +289,7 @@ h1, h2, h3, h4, .font-display {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(3, 5, 9, 0.85);
+  background: rgba(20, 24, 31, 0.55);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 900;
@@ -301,7 +301,7 @@ h1, h2, h3, h4, .font-display {
 }
 
 .modal-content {
-  background: #0d131f;
+  background: #ffffff;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   width: 100%;
@@ -325,3 +325,121 @@ h1, h2, h3, h4, .font-display {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   Approved light redesign (2026-12-24): white background,
+   #14181F text, #FF3355 accent, Inter. The rules below remap
+   the old dark-theme utility classes used across pages so the
+   whole app follows the approved look without touching logic.
+   Text placed on photos / accent buttons keeps white via
+   .ts-on-photo and the coloured-background exceptions.
+   ============================================================ */
+body { background-color: #ffffff; color: #14181F; }
+
+/* Old dark surfaces -> white / light grey */
+.bg-\[\#060910\], .bg-\[\#0c111d\], .bg-\[\#0c111c\], .bg-\[\#0e1320\],
+.bg-\[\#121826\], .bg-\[\#07090e\], .bg-\[\#080d17\], .bg-\[\#080d16\],
+.bg-\[\#0f1628\], .bg-\[\#0f1626\], .bg-\[\#090d16\], .bg-\[\#152038\],
+.bg-\[\#151d2f\], .bg-\[\#151c2e\], .bg-\[\#0f1422\] { background-color: #ffffff !important; }
+.bg-\[\#060910\]\/85, .bg-\[\#0c111d\]\/95, .bg-\[\#0c111d\]\/90, .bg-\[\#090d16\]\/95 { background-color: rgba(255,255,255,0.95) !important; }
+.bg-white\/5 { background-color: #f7f8fa !important; }
+.bg-white\/10 { background-color: #f2f4f7 !important; }
+.bg-white\/20 { background-color: #e8ecf2 !important; }
+.bg-black\/20 { background-color: #f7f8fa !important; }
+.hover\:bg-white\/5:hover, .hover\:bg-white\/10:hover { background-color: #eef1f5 !important; }
+
+/* Old white-on-dark borders -> light borders */
+.border-white\/5, .border-white\/10, .border-white\/15,
+.border-white\/20, .border-white\/30 { border-color: #e8ecf2 !important; }
+.divide-white\/10 > :not([hidden]) ~ :not([hidden]) { border-color: #e8ecf2 !important; }
+
+/* Old white text on dark -> dark text on white */
+.text-white { color: #14181F !important; }
+.text-white\/90, .text-white\/80 { color: #2a3342 !important; }
+.text-white\/70, .text-white\/60 { color: #5b6575 !important; }
+.text-white\/50, .text-white\/40, .text-white\/30, .text-white\/20 { color: #7a8494 !important; }
+.hover\:text-white:hover { color: #14181F !important; }
+.placeholder-white\/40::placeholder { color: #9aa3b0 !important; }
+.text-neutral-200, .text-neutral-300, .text-neutral-400 { color: #5b6575 !important; }
+.text-neutral-500 { color: #7a8494 !important; }
+.text-emerald-300, .text-emerald-400 { color: #0e7c6b !important; }
+.text-amber-300, .text-amber-400 { color: #b77900 !important; }
+.text-rose-300, .text-rose-400 { color: #e0244d !important; }
+.text-red-300 { color: #c2183f !important; }
+
+/* White text stays white on photos and coloured buttons/badges */
+.ts-on-photo .text-white, .ts-on-photo.text-white { color: #ffffff !important; }
+.ts-on-photo .text-white\/90, .ts-on-photo .text-white\/80 { color: rgba(255,255,255,0.92) !important; }
+.ts-on-photo .text-white\/70, .ts-on-photo .text-white\/60 { color: rgba(255,255,255,0.85) !important; }
+.ts-on-photo .text-white\/50, .ts-on-photo .text-white\/40 { color: rgba(255,255,255,0.75) !important; }
+.bg-saffron-500.text-white, .bg-saffron-600.text-white, .bg-rose-500.text-white,
+.bg-emerald-500.text-white, .bg-emerald-600.text-white, .bg-azure-500.text-white,
+.bg-black.text-white, .bg-black\/60.text-white, .bg-black\/50.text-white, .btn-saffron { color: #ffffff !important; }
+.bg-saffron-500 .text-white, .bg-gradient-to-tr .text-white,
+.bg-gradient-to-r .text-white { color: #ffffff !important; }
+
+/* Readable minimum text size (was 9-11px in places) */
+.text-\[9px\], .text-\[10px\], .text-\[11px\] { font-size: 12.5px !important; }
+.text-xs { font-size: 13px !important; line-height: 1.45 !important; }
+
+/* Inputs / selects on light theme */
+input, select, textarea { color-scheme: light; }
+select option { background: #ffffff; color: #14181F; }
+
+/* ============================================================
+   Premium motion layer (GSAP + Lenis, see src/animations.js)
+   Transform/opacity only — no layout shift. White / #FF3355
+   design unchanged. All hover motion is pointer-fine only so
+   touch devices never get sticky-hover states.
+   ============================================================ */
+
+/* Hero copy waits (invisibly, layout reserved) for the GSAP reveal */
+html.ts-anim-pending [data-hero-reveal] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  html.ts-anim-pending [data-hero-reveal] { opacity: 1; }
+}
+
+/* Lenis smooth-scroll recommended styles */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* Card hover lift (destination / experience / stay / buddy / story / stat) */
+.ts-card {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s ease, border-color 0.35s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ts-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 22px 44px rgba(20, 24, 31, 0.15);
+  }
+  .card-elevated:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 22px 44px rgba(20, 24, 31, 0.15);
+  }
+}
+
+/* Button micro-interactions */
+.btn-saffron, .btn-outline, .ts-btn {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.18s ease, background-color 0.18s ease, filter 0.18s ease,
+    border-color 0.18s ease, color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover, .ts-btn:hover { transform: translateY(-1px); }
+}
+.btn-saffron:active, .btn-outline:active, .ts-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+main button { -webkit-tap-highlight-color: transparent; transition: transform 0.15s ease; }
+main button:active { transform: scale(0.98); }
+.btn-saffron:focus-visible, .btn-outline:focus-visible, .ts-btn:focus-visible {
+  outline: 2px solid #FF3355;
+  outline-offset: 2px;
+}
+
+/* Count-up digits must not jitter in width while animating */
+[data-count] { font-variant-numeric: tabular-nums; }

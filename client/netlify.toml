@@ -1,0 +1,47 @@
+# TripShare India frontend on Netlify (OPTIONAL split deploy).
+# The recommended deploy is the single Render service in ../render.yaml,
+# which serves this client build and the API from one origin.
+#
+# If you use Netlify for the frontend instead:
+#   1. Netlify site Base directory = client
+#      (build command and publish dir are read from this file)
+#   2. REPLACE tripshare-india.onrender.com below with your real
+#      Render backend URL (both /api and /uploads proxy rules).
+#   3. On Render, set CLIENT_ORIGIN to your Netlify origin and
+#      APP_URL to your Netlify URL (password-reset links).
+#
+# API base / env note: client/src/services/api.js calls the RELATIVE
+# path '/api' and does NOT read any VITE_* env var, so setting
+# VITE_API_BASE_URL alone will have no effect today. The proxy
+# redirects below forward /api/* and /uploads/* to the backend,
+# which is what makes the split deploy work without code changes.
+# If you later want an env-driven API base, change API_BASE in
+# api.js to import.meta.env.VITE_API_BASE_URL || '/api' (app-code
+# change, not done here) and set VITE_API_BASE_URL in Netlify env.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# API proxy to the Render backend (must come before the SPA fallback).
+[[redirects]]
+  from = "/api/*"
+  to = "https://tripshare-india.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# Uploaded images served by the backend.
+[[redirects]]
+  from = "/uploads/*"
+  to = "https://tripshare-india.onrender.com/uploads/:splat"
+  status = 200
+  force = true
+
+# SPA fallback: every other route serves the React app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

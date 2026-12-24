@@ -138,6 +138,29 @@ export const api = {
   },
   updateAdminUser: (id, data) => request(`/admin/users/${id}`, { method: 'PATCH', body: data }),
   updateAdminBooking: (id, status) => request(`/admin/bookings/${id}/status`, { method: 'PATCH', body: { status } }),
+  // Admin (new endpoints; admin JWT via Authorization header in request())
+  getAdminStats: () => request('/admin/stats'),
+  getAdminCustomers: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => { if (v) q.append(k, v); });
+    const qs = q.toString();
+    return request(`/admin/customers${qs ? `?${qs}` : ''}`);
+  },
+  getAdminCustomer: (id) => request(`/admin/customers/${id}`),
+  getAdminBookings: () => request('/admin/bookings'),
+  getAdminPayments: () => request('/admin/payments'),
+  getAdminTrips: () => request('/admin/trips'),
+  getAdminMessages: () => request('/admin/messages'),
+
+  // Payments (Razorpay real mode / demo mode)
+  getPaymentConfig: () => request('/payments/config'),
+  createPaymentOrder: (bookingId) => request('/payments/create-order', { method: 'POST', body: { bookingId } }),
+  verifyPayment: (payload) => request('/payments/verify', { method: 'POST', body: payload }),
+  demoConfirmPayment: (payload) => request('/payments/demo-confirm', { method: 'POST', body: payload }),
+
+  // AI trip planner
+  aiPlanTrip: (payload) => request('/ai/plan', { method: 'POST', body: payload }),
+  aiChat: (payload) => request('/ai/chat', { method: 'POST', body: payload }),
 
   // Destinations
   getDestinations: (params = {}) => {
@@ -229,7 +252,26 @@ export const adminAPI = {
   getAnalytics: () => api.getAdminAnalytics(),
   getUsers: (params) => api.getAdminUsers(params),
   updateUser: (id, data) => api.updateAdminUser(id, data),
-  updateBooking: (id, status) => api.updateAdminBooking(id, status)
+  updateBooking: (id, status) => api.updateAdminBooking(id, status),
+  getStats: () => api.getAdminStats(),
+  getCustomers: (params) => api.getAdminCustomers(params),
+  getCustomer: (id) => api.getAdminCustomer(id),
+  getBookings: () => api.getAdminBookings(),
+  getPayments: () => api.getAdminPayments(),
+  getTrips: () => api.getAdminTrips(),
+  getMessages: () => api.getAdminMessages()
+};
+
+export const paymentsAPI = {
+  getConfig: () => api.getPaymentConfig(),
+  createOrder: (bookingId) => api.createPaymentOrder(bookingId),
+  verify: (payload) => api.verifyPayment(payload),
+  demoConfirm: (payload) => api.demoConfirmPayment(payload)
+};
+
+export const aiAPI = {
+  planTrip: (payload) => api.aiPlanTrip(payload),
+  chat: (payload) => api.aiChat(payload)
 };
 
 export const destinationsAPI = {

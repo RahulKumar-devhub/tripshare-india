@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, Lock, Mail, User, Phone, MapPin, Compass, AlertCircle, 
   Sparkles, Check, Eye, EyeOff, ShieldCheck, CheckCircle2
@@ -15,7 +15,7 @@ const POPULAR_INTERESTS = [
   'Culture', 'Spiritual', 'Wildlife', 'Road Trips', 'Camping', 'Heritage'
 ];
 
-export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
+export default function AuthModal({ isOpen, onClose, initialMode = 'login', initialResetToken = '', initialResetEmail = '' }) {
   const { login, signup, showToast } = useAuth();
   const [tab, setTab] = useState(initialMode);
   const [loading, setLoading] = useState(false);
@@ -39,10 +39,21 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const [budgetLevel, setBudgetLevel] = useState('Moderate');
   const [selectedInterests, setSelectedInterests] = useState(['Mountains', 'Trekking']);
 
-  // Forgot password
-  const [fpEmail, setFpEmail] = useState('');
-  const [resetTokenInfo, setResetTokenInfo] = useState(null);
+  // Forgot password. When opened from a password-reset email link,
+  // App.jsx passes the token/email from the URL so the reset form is
+  // shown straight away with both fields already filled.
+  const [fpEmail, setFpEmail] = useState(initialResetEmail || '');
+  const [resetTokenInfo, setResetTokenInfo] = useState(initialResetToken || null);
   const [newPassword, setNewPassword] = useState('');
+
+  useEffect(() => {
+    if (isOpen && initialResetToken) {
+      setTab('forgot');
+      setResetTokenInfo(initialResetToken);
+      if (initialResetEmail) setFpEmail(initialResetEmail);
+      setError('');
+    }
+  }, [isOpen, initialResetToken, initialResetEmail]);
 
   if (!isOpen) return null;
 
@@ -132,9 +143,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     setError('');
     setLoading(true);
     try {
-      const res = await api.forgotPassword(fpEmail);
-      setResetTokenInfo(res.resetToken);
-      showToast('Reset verification token generated!', 'info');
+      await api.forgotPassword(fpEmail);
+      setResetTokenInfo('');
+      showToast('If this email is registered, a reset link/token has been sent to it.', 'info');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -153,6 +164,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
         newPassword
       });
       showToast('Password updated! You can now log in.', 'success');
+      setLoginEmail(fpEmail);
+      setNewPassword('');
       setTab('login');
       setResetTokenInfo(null);
     } catch (err) {
@@ -262,9 +275,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
               )}
             </button>
 
-            <div className="p-3 bg-white/5 border border-white/5 rounded-xl text-[11px] text-white/50 text-center font-mono">
-              Demo Admin: admin@tripshare.in • Admin@12345
-            </div>
           </form>
         )}
 
@@ -454,10 +464,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
         {tab === 'forgot' && (
           <div className="space-y-4 text-xs">
             <p className="text-white/60">
-              Enter your email address to receive an instant verification reset token.
+              {resetTokenInfo
+                ? 'Choose a new password below. Your reset token from the email link is already filled in; it expires 15 minutes after it was sent.'
+                : 'Enter your email address. If it is registered, we will email you a password reset token. (Email delivery must be configured by the site admin.)'}
             </p>
 
-            {!resetTokenInfo ? (
+            {resetTokenInfo === null ? (
               <form onSubmit={handleForgotSubmit} className="space-y-3">
                 <input
                   type="email"
@@ -468,13 +480,18 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                   className="input-field py-3"
                 />
                 <button type="submit" disabled={loading} className="w-full btn-saffron py-3 rounded-xl font-bold">
-                  {loading ? 'Sending...' : 'Generate Reset Token'}
+                  {loading ? 'Sending...' : 'Email Me a Reset Token'}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleResetSubmit} className="space-y-3">
-                <div className="p-3 bg-azure-500/10 border border-azure-500/30 rounded-xl text-azure-300 font-mono text-xs">
-                  <strong>Verification Token:</strong> {resetTokenInfo}
+                <div>
+                  <label className="text-white/70 block mb-1">Email Address</label>
+                  <input type="email" required placeholder="you@example.com" value={fpEmail} onChange={(e) => setFpEmail(e.target.value)} className="input-field py-2.5" />
+                </div>
+                <div>
+                  <label className="text-white/70 block mb-1">Reset Token (from your email)</label>
+                  <input type="text" required placeholder="Paste the token from your email" value={resetTokenInfo} onChange={(e) => setResetTokenInfo(e.target.value)} className="input-field py-2.5" />
                 </div>
                 <div>
                   <label className="text-white/70 block mb-1">New Secure Password</label>

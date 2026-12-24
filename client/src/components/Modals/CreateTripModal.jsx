@@ -230,7 +230,7 @@ export default function CreateTripModal({ isOpen, onClose, onTripCreated }) {
               style={{
                 height: '100%',
                 width: `${(step / totalSteps) * 100}%`,
-                background: 'linear-gradient(90deg, #ff7e47, #f25c05)',
+                background: 'linear-gradient(90deg, #ff5c7a, #FF3355)',
                 transition: 'width 0.3s ease'
               }}
             />

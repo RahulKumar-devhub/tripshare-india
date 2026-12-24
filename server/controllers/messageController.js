@@ -1,4 +1,6 @@
+const mongoose = require('mongoose');
 const Message = require('../models/Message');
+const BuddyRequest = require('../models/BuddyRequest');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 
@@ -57,6 +59,9 @@ const getThread = async (req, res) => {
     const currentUserId = req.user._id;
     const { userId } = req.params;
 
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+    }
     const otherUser = await User.findById(userId).select('fullName profileImage city bio travelStyle verified');
     if (!otherUser) {
       return res.status(404).json({ success: false, message: 'User not found.' });
@@ -92,9 +97,28 @@ const sendMessage = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Recipient and message text are required.' });
     }
 
+    if (!mongoose.isValidObjectId(recipientId)) {
+      return res.status(400).json({ success: false, message: 'Invalid recipient ID.' });
+    }
+    if (String(recipientId) === String(req.user._id)) {
+      return res.status(400).json({ success: false, message: 'You cannot message yourself.' });
+    }
     const recipient = await User.findById(recipientId);
     if (!recipient) {
       return res.status(404).json({ success: false, message: 'Recipient not found.' });
+    }
+
+    // Chat opens only after a buddy request is accepted — strangers and
+    // pending requests cannot message (anti-spam / privacy).
+    const connection = await BuddyRequest.findOne({
+      status: 'accepted',
+      $or: [
+        { fromUser: req.user._id, toUser: recipientId },
+        { fromUser: recipientId, toUser: req.user._id }
+      ]
+    });
+    if (!connection) {
+      return res.status(403).json({ success: false, message: 'Connect as travel buddies first — chat opens once your request is accepted.' });
     }
 
     const message = await Message.create({
@@ -113,7 +137,7 @@ const sendMessage = async (req, res) => {
     await Notification.create({
       user: recipientId,
       sender: req.user._id,
-      type: 'general',
+      type: 'message',
       title: `New message from ${req.user.fullName}`,
       message: text.length > 60 ? text.substring(0, 57) + '...' : text,
       link: '/connections'

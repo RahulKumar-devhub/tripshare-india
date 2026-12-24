@@ -45,18 +45,35 @@ const bookingSchema = new mongoose.Schema(
       totalAmount: { type: Number, default: 0 }
     },
     totalAmount: { type: Number, required: true, min: 0 },
-    paymentMethod: { type: String, default: 'sandbox_payment' },
+    paymentMethod: { type: String, default: 'pending' },
+    // 'paid' = real Razorpay payment verified server-side.
+    // 'demo' = demo-mode payment only, NO real money moved.
+    // 'completed' is kept only for legacy records created before payments.
     paymentStatus: {
       type: String,
-      enum: ['pending', 'completed', 'refunded'],
-      default: 'completed'
+      enum: ['pending', 'paid', 'demo', 'failed', 'completed', 'refunded'],
+      default: 'pending'
     },
     status: {
       type: String,
       enum: ['pending', 'confirmed', 'cancelled', 'completed'],
-      default: 'confirmed'
+      default: 'pending'
     },
-    bookingDate: { type: Date, default: Date.now }
+    bookingDate: { type: Date, default: Date.now },
+    // Seat-release bookkeeping: seats are reserved at creation (experience
+    // bookings) and must be returned to Event.availableSeats exactly once,
+    // on cancel or payment-timeout expiry. seatsReleased is the atomic
+    // claim flag that makes release idempotent.
+    seatsReleased: { type: Boolean, default: false },
+    // Unpaid pending bookings expire at this time (configurable via
+    // BOOKING_PAYMENT_TIMEOUT_MINUTES); expiry cancels + releases seats.
+    paymentExpiresAt: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    cancellationReason: { type: String, default: '' }, // e.g. 'user_cancelled', 'payment_timeout'
+    // True when a real paid booking was cancelled/expired-after-payment and
+    // an admin still has to issue the Razorpay refund. Never claim a refund
+    // happened before the refund API confirms it.
+    refundPending: { type: Boolean, default: false }
   },
   { timestamps: true }
 );
@@ -64,5 +81,7 @@ const bookingSchema = new mongoose.Schema(
 bookingSchema.index({ user: 1, createdAt: -1 });
 bookingSchema.index({ event: 1, status: 1 });
 bookingSchema.index({ stay: 1, status: 1 });
+// Expiry sweep: stale unpaid pending bookings.
+bookingSchema.index({ status: 1, paymentStatus: 1, paymentExpiresAt: 1 });
 
 module.exports = mongoose.model('Booking', bookingSchema);

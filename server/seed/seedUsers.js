@@ -1,13 +1,26 @@
 ﻿const bcrypt = require('bcryptjs');
 
-async function getUsers() {
-  const defaultPasswordHash = await bcrypt.hash('Travel@12345', 10);
-  const adminPasswordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD || 'Admin@12345', 10);
+const {
+  generateStrongPassword,
+  resolveAdminCredentials,
+  writeLocalCredentials
+} = require('../utils/credentials');
 
-  return [
+async function getUsers() {
+  // No hardcoded passwords. Admin comes from ADMIN_EMAIL/ADMIN_PASSWORD;
+  // in local dev a strong random one is generated (printed once + written
+  // to the gitignored server/.admin-credentials.local.txt). In production
+  // ADMIN_PASSWORD must be set or this throws.
+  const admin = resolveAdminCredentials({ deferWrite: true });
+  const adminPasswordHash = await bcrypt.hash(admin.password, 10);
+  // Placeholder only — every demo user below gets its OWN random password
+  // assigned after the array is built (see bottom of this function).
+  const defaultPasswordHash = null;
+
+  const users = [
     {
       fullName: process.env.ADMIN_NAME || 'Admin User',
-      email: (process.env.ADMIN_EMAIL || 'admin@tripshare.in').toLowerCase(),
+      email: admin.email,
       phone: process.env.ADMIN_PHONE || '9999999999',
       city: 'Delhi',
       password: adminPasswordHash,
@@ -159,6 +172,37 @@ async function getUsers() {
       verified: true
     }
   ];
+
+  // Demo users: a different strong random password each. Local dev: saved
+  // (with the admin credentials) to the gitignored local file so the owner
+  // can log in as them. Production: generated and discarded, so demo
+  // accounts exist for content but cannot be logged into.
+  const credentialLines = [
+    `ADMIN_EMAIL=${admin.email}`,
+    admin.generated
+      ? `ADMIN_PASSWORD=${admin.password}`
+      : 'ADMIN_PASSWORD=(from ADMIN_PASSWORD env var, not written here)',
+    '',
+    '# Demo seed users (random per seed run)'
+  ];
+  for (const user of users) {
+    if (user.role === 'admin') continue;
+    const demoPassword = generateStrongPassword();
+    user.password = await bcrypt.hash(demoPassword, 10);
+    credentialLines.push(`${user.email}  ${demoPassword}`);
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    const file = writeLocalCredentials(credentialLines);
+    console.log(
+      `[credentials] Admin + demo seed credentials written to ${file} (gitignored).`
+    );
+  } else {
+    console.log(
+      '[credentials] Production seed: demo user passwords generated and discarded (demo logins disabled).'
+    );
+  }
+
+  return users;
 }
 
 module.exports = { getUsers };

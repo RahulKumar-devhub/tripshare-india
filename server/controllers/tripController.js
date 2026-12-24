@@ -82,7 +82,7 @@ const getAllTrips = async (req, res) => {
 const getTripById = async (req, res) => {
   try {
     const trip = await Trip.findById(req.params.id)
-      .populate('organizer', 'fullName city bio profileImage travelStyle interests verified phone email')
+      .populate('organizer', 'fullName city bio profileImage travelStyle interests verified') // no phone/email on public trip detail
       .populate('members.user', 'fullName city profileImage travelStyle interests bio verified');
 
     if (!trip) {

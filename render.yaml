@@ -1,0 +1,121 @@
+# TripShare India — Render Blueprint
+# Docs: https://render.com/docs/blueprint-spec
+#
+# ONE web service deploys the whole app: the build compiles the React
+# client into client/dist, and the Express server serves that build
+# plus the /api routes from the same origin (see server/server.js).
+# That means no CORS split and no separate frontend host is required.
+# (client/vercel.json and client/netlify.toml are provided only if you
+# prefer hosting the frontend separately — see docs/DEPLOYMENT.md.)
+#
+# How to use:
+#   1. Push this repo to GitHub.
+#   2. Render Dashboard -> New -> Blueprint -> pick the repo.
+#   3. Fill in every env var marked `sync: false` when prompted.
+#      NEVER put real secret values in this file — it is committed.
+#   4. After the first deploy, run the seed/admin steps in
+#      docs/DEPLOYMENT.md (Render Shell or locally against Atlas).
+
+services:
+  - type: web
+    name: tripshare-india
+    runtime: node
+    region: singapore # closest Render region to India
+    plan: free # free instances sleep when idle; upgrade for always-on
+    # Build the Vite client first (server serves client/dist), then
+    # install production server dependencies.
+    buildCommand: cd client && npm ci && npm run build && cd ../server && npm ci --omit=dev
+    startCommand: cd server && npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # --- Runtime ---
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      # PORT is injected by Render automatically — do not set it.
+      # server.js reads process.env.PORT.
+
+      # --- Database (MongoDB Atlas) ---
+      # mongodb+srv://<user>:<password>@<cluster>.mongodb.net/tripshare_india
+      - key: MONGO_URI
+        sync: false
+
+      # --- Auth ---
+      # Long random string, e.g. generated with: openssl rand -hex 32
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+
+      # --- Admin account (used by seed / create-admin) ---
+      # ADMIN_PASSWORD is REQUIRED in production (12+ characters);
+      # there is no default/hardcoded admin password.
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_PHONE
+        sync: false
+      - key: ADMIN_CITY
+        sync: false
+
+      # --- CORS + public URLs ---
+      # Same-origin deploy (this blueprint): the client is served by
+      # this same service, so "*" is acceptable. If you host the
+      # frontend on Vercel/Netlify instead, set CLIENT_ORIGIN to that
+      # exact origin, e.g. https://tripshare-india.vercel.app
+      # (The code reads CLIENT_ORIGIN and APP_URL — there is no
+      # CLIENT_URL variable in the codebase.)
+      - key: CLIENT_ORIGIN
+        value: "*"
+      # Public frontend URL, used for password-reset links in email.
+      # Set to your Render URL, e.g. https://tripshare-india.onrender.com
+      - key: APP_URL
+        sync: false
+
+      # --- Password-reset email (SMTP) ---
+      # Gmail: enable 2-Step Verification, create an App Password
+      # (Google Account -> Security -> App passwords), then:
+      #   SMTP_HOST=smtp.gmail.com  SMTP_PORT=587  SMTP_SECURE=false
+      #   SMTP_USER=you@gmail.com   SMTP_PASS=<16-char App Password>
+      # Leave blank to disable reset emails (server logs a warning).
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+
+      # --- Razorpay payments (optional) ---
+      # Leave BOTH blank for clearly-labelled DEMO payment mode
+      # (no real money moves). Use rzp_test_... keys first.
+      # Webhook: POST /api/payments/webhook (signature-verified).
+      # Set the same secret in Razorpay dashboard webhooks.
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+
+      # --- AI Trip Planner (optional) ---
+      # Set ONE of these for live LLM itineraries; leave both blank
+      # to use the built-in offline planner.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false # optional, defaults to gpt-4o-mini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false # optional, defaults to gemini-1.5-flash

@@ -9,15 +9,19 @@ import {
   savedAPI, formatMoney 
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { findDestination, normalizeDestination } from '../data/destinationUtils';
+import { FALLBACK_STAYS, FALLBACK_EXPERIENCES, FALLBACK_BUDDIES, orFallback } from '../data/fallbackData';
+import { ExternalTransportBooking } from '../components/Modals/MultiStepBookingModal';
 
 export default function DestinationDetail({
   destinationSlug = 'manali',
+  destinationData = null,
   onBack,
   onOpenBooking,
   onOpenProfile,
   onNavigate
 }) {
-  const { isAuthenticated, showToast } = useAuth();
+  const { isAuthenticated, showToast, user } = useAuth();
 
   const [destination, setDestination] = useState(null);
   const [stays, setStays] = useState([]);
@@ -41,36 +45,57 @@ export default function DestinationDetail({
 
   const loadDestinationData = async () => {
     setLoading(true);
+    // 1) Object handed over by a card, 2) static all-India catalogue,
+    // 3) API enrichment when the backend has this destination.
+    let dest = destinationData
+      ? normalizeDestination(destinationData)
+      : findDestination(destinationSlug);
     try {
       const destRes = await destinationsAPI.getBySlug(destinationSlug);
-      if (destRes.success && destRes.destination) {
-        const dest = destRes.destination;
-        setDestination(dest);
-
-        // Fetch correlated stays, experiences and buddies
-        const [staysRes, expRes, budRes] = await Promise.allSettled([
-          staysAPI.getAll({ destination: dest.name, limit: 4 }),
-          experiencesAPI.getAll({ search: dest.name, limit: 4 }),
-          buddiesAPI.match({ destination: dest.name })
-        ]);
-
-        if (staysRes.status === 'fulfilled' && staysRes.value.stays) setStays(staysRes.value.stays);
-        if (expRes.status === 'fulfilled' && expRes.value.events) setExperiences(expRes.value.events);
-        if (budRes.status === 'fulfilled' && budRes.value.buddies) setBuddies(budRes.value.buddies.slice(0, 4));
+      if (destRes?.success && destRes.destination) {
+        dest = { ...(dest || {}), ...normalizeDestination(destRes.destination) };
       }
     } catch (err) {
-      console.error('Failed to load destination details:', err);
-    } finally {
-      setLoading(false);
+      // Backend offline — catalogue data below still renders the page.
     }
+    if (!dest) { setDestination(null); setLoading(false); return; }
+    setDestination(dest);
+
+    const [staysRes, expRes, budRes] = await Promise.allSettled([
+      staysAPI.getAll({ destination: dest.name, limit: 4 }),
+      experiencesAPI.getAll({ search: dest.name, limit: 4 }),
+      buddiesAPI.match({ destination: dest.name })
+    ]);
+    const near = (list, keys) => {
+      const hits = list.filter((x) => keys.some((k) => String(x[k] || '').toLowerCase().includes(dest.name.split('(')[0].trim().toLowerCase())));
+      return hits.length ? hits : list.slice(0, 4);
+    };
+    setStays(orFallback(staysRes.status === 'fulfilled' ? staysRes.value?.stays : null, near(FALLBACK_STAYS, ['destination', 'city'])).slice(0, 4));
+    setExperiences(orFallback(expRes.status === 'fulfilled' ? expRes.value?.events : null, near(FALLBACK_EXPERIENCES, ['city', 'title'])).slice(0, 4));
+    setBuddies(orFallback(budRes.status === 'fulfilled' ? budRes.value?.buddies : null, FALLBACK_BUDDIES).slice(0, 4));
+    setLoading(false);
   };
 
-  if (loading || !destination) {
+  if (loading) {
     return (
-      <div className="min-h-screen bg-[#060910] text-white pt-32 pb-20 flex items-center justify-center">
-        <div className="text-center text-xs text-white/50 flex items-center gap-2">
+      <div className="min-h-screen bg-white pt-32 pb-20 flex items-center justify-center">
+        <div className="text-center text-sm text-[#5B6575] flex items-center gap-2">
           <span className="w-4 h-4 border-2 border-saffron-500 border-t-transparent rounded-full animate-spin" />
-          <span>Exploring destination intelligence...</span>
+          <span>Loading destination…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!destination) {
+    return (
+      <div className="min-h-screen bg-white pt-32 pb-20 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <h2 className="text-2xl font-display font-extrabold text-[#14181F] mb-2">Destination not found</h2>
+          <p className="text-sm text-[#5B6575] mb-6">We could not find “{destinationSlug}” in the India catalogue.</p>
+          <button onClick={() => (onNavigate ? onNavigate('destinations') : onBack && onBack())} className="btn-saffron px-6 py-3 rounded-full text-sm font-bold">
+            Browse all destinations
+          </button>
         </div>
       </div>
     );
@@ -79,13 +104,13 @@ export default function DestinationDetail({
   return (
     <div className="min-h-screen bg-[#060910] text-white pb-24">
       {/* Hero Visual Header */}
-      <div className="relative h-[480px] sm:h-[560px] overflow-hidden">
+      <div className="ts-on-photo relative h-[480px] sm:h-[560px] overflow-hidden">
         <img
           src={destination.heroImage}
           alt={destination.name}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#060910] via-[#060910]/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
 
         {/* Back button */}
         <div className="absolute top-28 left-4 sm:left-8 z-10">
@@ -108,7 +133,7 @@ export default function DestinationDetail({
           </h1>
           <p className="text-sm sm:text-base text-white/80 max-w-2xl flex items-center gap-2">
             <MapPin className="w-4 h-4 text-saffron-400" />
-            <span>{destination.state}, India • {destination.tagLine}</span>
+            <span>{destination.state}, India{destination.tagLine ? ` • ${destination.tagLine}` : ''} • Best: {destination.bestSeason} • Avg {formatMoney(destination.averageBudgetPerDay)}/day</span>
           </p>
         </div>
       </div>
@@ -141,12 +166,12 @@ export default function DestinationDetail({
           </div>
 
           {/* Live Weather & Best Travel Window */}
-          <div className="md:col-span-4 bg-gradient-to-br from-[#0e172a] to-[#0c111d] border border-white/10 rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="md:col-span-4 bg-gradient-to-br from-[#FFF1F4] to-white border border-white/10 rounded-3xl p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-azure-400 flex items-center gap-1.5">
-                <CloudSun className="w-4 h-4" /> Live Climate
+                <CloudSun className="w-4 h-4" /> Typical Climate
               </span>
-              <span className="text-xs font-semibold text-emerald-400">Optimal Window</span>
+              <span className="text-xs font-semibold text-emerald-400">★ {Number(destination.rating || 4.7).toFixed(1)} rated</span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -174,6 +199,12 @@ export default function DestinationDetail({
             </div>
           </div>
         </div>
+
+        {/* External train / bus / flight booking (TripShare does not sell tickets) */}
+        <ExternalTransportBooking
+          to={destination.name}
+          defaultFrom={user?.city || ''}
+        />
 
         {/* Stays in Destination */}
         {stays.length > 0 && (

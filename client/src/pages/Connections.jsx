@@ -26,6 +26,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
   const [sendingMessage, setSendingMessage] = useState(false);
 
   const chatEndRef = useRef(null);
+  const activeChatRef = useRef(null);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -43,7 +44,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
       ]);
 
       if (reqRes.status === 'fulfilled' && reqRes.value) {
-        setIncomingRequests(reqRes.value.incoming || []);
+        setIncomingRequests((reqRes.value.received || []).filter((r) => r.status === 'pending'));
         setSentRequests(reqRes.value.sent || []);
       }
       if (connRes.status === 'fulfilled' && connRes.value) {
@@ -52,7 +53,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
       if (convRes.status === 'fulfilled' && convRes.value) {
         const list = convRes.value.conversations || [];
         setConversations(list);
-        if (!activeChatUser && list.length > 0) {
+        if (!activeChatRef.current && list.length > 0) {
           selectConversation(list[0].user);
         }
       }
@@ -64,6 +65,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
   };
 
   const selectConversation = async (targetUser) => {
+    activeChatRef.current = targetUser;
     setActiveChatUser(targetUser);
     try {
       const res = await messagesAPI.getThread(targetUser._id);
@@ -97,7 +99,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
         if (convRes.success) setConversations(convRes.conversations);
       }
     } catch (err) {
-      showToast('Could not send message', 'error');
+      showToast(err.message || 'Could not send message', 'error');
     } finally {
       setSendingMessage(false);
     }
@@ -204,8 +206,21 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
 
               <div className="flex-1 overflow-y-auto divide-y divide-white/5 p-2">
                 {conversations.length === 0 ? (
-                  <div className="py-12 text-center text-xs text-white/40 p-4">
-                    No active conversations yet. Accept a buddy request or message a connected traveller to start chatting.
+                  <div className="py-6 text-center text-xs text-white/40 p-4">
+                    <p className="mb-4">No active conversations yet. Accept a buddy request, or start chatting with a connected traveller below.</p>
+                    {connectedBuddies.map((buddy) => (
+                      <button
+                        key={buddy._id}
+                        onClick={() => selectConversation(buddy)}
+                        className="w-full p-3 mb-2 rounded-2xl bg-white/5 hover:bg-white/10 text-left flex items-center gap-3"
+                      >
+                        <img src={buddy.profileImage || imageUrl()} alt={buddy.fullName} className="w-10 h-10 rounded-full object-cover border border-white/15" />
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-xs font-bold text-white truncate">{buddy.fullName}</span>
+                          <span className="block text-[11px] text-white/50 truncate">{buddy.city || 'India'} · Connected buddy — tap to chat</span>
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 ) : (
                   conversations.map((conv) => {

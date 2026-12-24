@@ -152,7 +152,7 @@ export default function TripCard({
               <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--saffron)', fontFamily: 'var(--font-display)' }}>
                 {formatMoney(trip.budget)}
               </div>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>per person</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>per person</div>
             </div>
           </div>
 

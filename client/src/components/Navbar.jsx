@@ -54,6 +54,7 @@ export default function Navbar({
     { id: 'stays', label: 'Stays', icon: BedDouble, badge: 'Hotels' },
     { id: 'buddies', label: 'Find Buddy', icon: Users, badge: 'Match' },
     { id: 'planner', label: 'Planner', icon: Navigation },
+    { id: 'ai-planner', label: 'AI Planner', icon: Sparkles, badge: 'AI' },
     { id: 'expenses', label: 'Expenses', icon: DollarSign },
     { id: 'saved', label: 'Saved', icon: Heart },
     ...(user ? [
@@ -72,21 +73,21 @@ export default function Navbar({
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-[#060910]/85 backdrop-blur-xl border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-[72px]">
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-[#E8ECF2] shadow-[0_2px_16px_rgba(20,24,31,0.06)]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 flex items-center justify-between h-[72px]">
         {/* Brand Logo */}
         <button
           onClick={() => handleNav('home')}
-          className="flex items-center gap-3 text-left focus:outline-none group"
+          className="flex items-center gap-2.5 text-left focus:outline-none group shrink-0"
         >
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-saffron-500 to-amber-500 flex items-center justify-center shadow-lg shadow-saffron-500/25 group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-2xl bg-saffron-500 flex items-center justify-center shadow-lg shadow-saffron-500/25 group-hover:scale-105 transition-transform">
             <Compass className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="font-display text-lg sm:text-xl font-extrabold text-white leading-none tracking-tight">
-              TripShare <span className="text-saffron-400">India</span>
+            <div className="font-display text-lg font-extrabold text-white leading-none tracking-tight whitespace-nowrap">
+              Trip<span className="text-saffron-500">share</span> India
             </div>
-            <div className="text-[10px] text-white/40 tracking-wider uppercase font-semibold mt-0.5">
+            <div className="hidden 2xl:block text-[10px] text-white/40 tracking-wider uppercase font-semibold mt-0.5 whitespace-nowrap">
               Travel & Buddy Ecosystem
             </div>
           </div>
@@ -101,7 +102,7 @@ export default function Navbar({
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                className={`px-2 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-saffron-500/15 text-saffron-400 border border-saffron-500/30'
                     : 'text-white/70 hover:text-white hover:bg-white/5 border border-transparent'
@@ -110,7 +111,7 @@ export default function Navbar({
                 <Icon className="w-3.5 h-3.5" />
                 <span>{item.label}</span>
                 {item.badge && (
-                  <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-saffron-500 text-white font-bold">
+                  <span className="hidden 2xl:inline text-[9px] px-1.5 py-0.2 rounded-full bg-saffron-500 text-white font-bold">
                     {item.badge}
                   </span>
                 )}
@@ -120,11 +121,11 @@ export default function Navbar({
         </nav>
 
         {/* Right Action Controls */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Plan Trip CTA */}
           <button
             onClick={onOpenCreateTrip}
-            className="hidden sm:flex btn-saffron py-2 px-3.5 rounded-xl text-xs font-bold items-center gap-1.5 shadow-saffron"
+            className="hidden 2xl:flex bg-[#FF3355] text-white py-2 px-3 whitespace-nowrap rounded-xl text-xs font-bold items-center gap-1.5"
           >
             <PlusCircle className="w-3.5 h-3.5" />
             <span>Create Trip</span>
@@ -141,7 +142,7 @@ export default function Navbar({
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotifsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-saffron-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-[#060910]">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-saffron-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
                     {unreadNotifsCount}
                   </span>
                 )}
@@ -153,7 +154,7 @@ export default function Navbar({
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                   className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 py-1 pl-1.5 pr-2.5 rounded-xl text-white transition-colors"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-azure-500 to-indigo-600 flex items-center justify-center text-xs font-bold overflow-hidden">
+                  <div className="w-7 h-7 rounded-lg bg-saffron-500 text-white flex items-center justify-center text-xs font-bold overflow-hidden">
                     {user.profileImage ? (
                       <img src={user.profileImage} alt={user.fullName} className="w-full h-full object-cover" />
                     ) : (
@@ -168,7 +169,7 @@ export default function Navbar({
 
                 {/* Dropdown Menu */}
                 {dropdownOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-56 bg-[#0c111c] border border-white/15 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2">
+                  <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-[#E8ECF2] rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2">
                     <div className="p-3 border-b border-white/10 mb-1">
                       <div className="text-xs font-bold text-white truncate">{user.fullName}</div>
                       <div className="text-[10px] text-white/40 truncate">{user.email} • {user.city}</div>
@@ -254,7 +255,7 @@ export default function Navbar({
 
       {/* Mobile Drawer Navigation */}
       {mobileMenuOpen && (
-        <div className="xl:hidden bg-[#0c111c] border-b border-white/10 p-4 space-y-1.5 animate-in fade-in slide-in-from-top-4 max-h-[80vh] overflow-y-auto">
+        <div className="xl:hidden bg-white border-b border-[#E8ECF2] p-4 space-y-1.5 animate-in fade-in slide-in-from-top-4 max-h-[80vh] overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;

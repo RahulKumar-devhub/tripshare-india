@@ -16,6 +16,7 @@ router.post('/', createBooking);
 router.get('/my', getMyBookings);
 router.get('/detail/:id', getBookingById);
 router.put('/:id/cancel', cancelBooking);
+router.post('/:id/cancel', cancelBooking);
 
 // Admin only
 router.get('/', isAdmin, getAllBookings);

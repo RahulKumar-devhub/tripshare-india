@@ -7,6 +7,9 @@ import {
 } from 'lucide-react';
 import { tripsAPI, experiencesAPI, savedAPI, formatMoney, formatDate } from '../services/api';
 import TripCard from '../components/TripCard';
+import DestinationSearchInput from '../components/DestinationSearchInput';
+import { FALLBACK_EXPERIENCES, FALLBACK_TRIPS } from '../data/fallbackData';
+import { searchAllDestinations } from '../data/destinationUtils';
 import { useAuth } from '../context/AuthContext';
 
 const EXPERIENCE_CATEGORIES = [
@@ -26,12 +29,13 @@ export default function Explore({
   onOpenCreateTrip, 
   onOpenProfile,
   onOpenBooking,
-  onOpenExperienceDetail
+  onOpenExperienceDetail,
+  onOpenDestinationDetail
 }) {
   const { isAuthenticated, showToast } = useAuth();
 
   // Mode: 'experiences' | 'trips'
-  const [activeMode, setActiveMode] = useState('experiences');
+  const [activeMode, setActiveMode] = useState(initialFilters.mode === 'trips' ? 'trips' : 'experiences');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
 
   const [experiences, setExperiences] = useState([]);
@@ -54,6 +58,17 @@ export default function Explore({
     }
   }, [activeMode, search, category, maxPrice, difficulty, sortBy]);
 
+  const fallbackFiltered = (list) => {
+    const q = search.trim().toLowerCase();
+    return list.filter((x) => {
+      const hay = [x.title, x.city, x.destination, x.category, x.travelStyle, x.description].join(' ').toLowerCase();
+      const price = x.price || x.budget || 0;
+      return (!q || hay.includes(q)) &&
+        (category === 'All' || x.category === category || x.travelStyle === category) &&
+        price <= maxPrice;
+    });
+  };
+
   const fetchData = async () => {
     setLoading(true);
     setLoadError('');
@@ -67,9 +82,7 @@ export default function Explore({
           sort: sortBy
         };
         const res = await experiencesAPI.getAll(params);
-        if (res.success && res.events) {
-          setExperiences(res.events);
-        }
+        setExperiences(res?.events?.length ? res.events : fallbackFiltered(FALLBACK_EXPERIENCES));
       } else {
         const params = {
           search: search.trim(),
@@ -78,13 +91,14 @@ export default function Explore({
           sort: sortBy
         };
         const res = await tripsAPI.getAll(params);
-        if (res.trips) {
-          setTrips(res.trips);
-        }
+        setTrips(res?.trips?.length ? res.trips : fallbackFiltered(FALLBACK_TRIPS));
       }
     } catch (err) {
       console.error('Failed to load explore data:', err);
-      setLoadError('Could not reach the server. Make sure the backend is running (npm start in /server) and the database is seeded (npm run seed).');
+      // Backend unreachable: show sample content instead of a blank page.
+      if (activeMode === 'experiences') setExperiences(fallbackFiltered(FALLBACK_EXPERIENCES));
+      else setTrips(fallbackFiltered(FALLBACK_TRIPS));
+      setLoadError('Live listings could not be loaded right now — showing sample trips and experiences so you can still explore.');
     } finally {
       setLoading(false);
     }
@@ -179,14 +193,13 @@ export default function Explore({
         <div className="space-y-4 mb-8">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             {/* Search Input */}
-            <div className="sm:col-span-6 relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-              <input
-                type="text"
+            <div className="sm:col-span-6">
+              <DestinationSearchInput
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search destination, activity, or region (e.g. Manali, Spiti, Varanasi)..."
-                className="w-full pl-11 pr-4 py-3 bg-[#0c111d] border border-white/10 rounded-2xl text-xs text-white placeholder-white/40 focus:border-saffron-500 focus:outline-none"
+                onChange={setSearch}
+                onPick={(dest) => onOpenDestinationDetail ? onOpenDestinationDetail(dest.slug) : setSearch(dest.name)}
+                placeholder="Search any place in India — Kanyakumari, Hampi, Tawang…"
+                inputClassName="w-full pl-11 pr-4 py-3 bg-white border border-[#E3E8EF] rounded-full text-sm text-[#14181F] placeholder-[#9AA3B0] focus:border-[#FF3355] focus:outline-none"
               />
             </div>
 
@@ -254,6 +267,29 @@ export default function Explore({
             ))}
           </div>
         </div>
+
+        {/* Matching destinations (all-India catalogue) */}
+        {search.trim().length >= 2 && searchAllDestinations(search, 6).length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-base font-bold text-[#14181F] mb-3">Destinations matching “{search}”</h2>
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {searchAllDestinations(search, 6).map((d) => (
+                <button
+                  key={d.slug}
+                  onClick={() => onOpenDestinationDetail && onOpenDestinationDetail(d.slug)}
+                  className="ts-on-photo relative flex-shrink-0 w-52 h-32 rounded-2xl overflow-hidden text-left group"
+                >
+                  <img src={d.image} alt={d.name} loading="lazy" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/75 to-transparent" />
+                  <span className="absolute bottom-3 left-3 right-3">
+                    <span className="block font-bold text-white">{d.name}</span>
+                    <span className="block text-xs text-white/85">{d.state} • ★ {Number(d.rating).toFixed(1)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Content Section */}
         {loadError && (<div className="mb-6 px-4 py-3 rounded-2xl border border-red-500/30 bg-red-500/10 text-xs text-red-300">{loadError}</div>)}
@@ -383,12 +419,10 @@ export default function Explore({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {trips.map((trip) => (
-                <TripCard
-                  key={trip._id}
-                  trip={trip}
-                  onOpenTripDetail={onOpenTripDetail}
-                  onOpenProfile={onOpenProfile}
-                />
+                <div key={trip._id} className="relative">
+                  {trip.isSample && <span className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full bg-white text-[#14181F] text-xs font-bold shadow">Sample trip</span>}
+                  <TripCard trip={trip} onSelect={(t) => onOpenTripDetail && onOpenTripDetail(t)} />
+                </div>
               ))}
             </div>
           )

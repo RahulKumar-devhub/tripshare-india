@@ -47,9 +47,10 @@ export default function NotificationDrawer({ isOpen, onClose, onNavigate }) {
       }
     }
     onClose();
-    if (notif.type.includes('buddy')) onNavigate('buddy');
-    else if (notif.type.includes('trip') || notif.type.includes('invite')) onNavigate('explore');
-    else if (notif.type.includes('story')) onNavigate('community');
+    const type = notif.type || '';
+    if (type.includes('buddy') || type === 'message') onNavigate('connections');
+    else if (type.includes('trip') || type.includes('invite')) onNavigate('explore');
+    else if (type.includes('story')) onNavigate('community');
   };
 
   if (!isOpen) return null;

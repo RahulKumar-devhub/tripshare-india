@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api, getToken, setToken } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -98,6 +98,7 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider
       value={{
         user,
+        isAuthenticated: !!user,
         loading,
         unreadNotifsCount,
         login,

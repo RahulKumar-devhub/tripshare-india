@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { staysAPI, savedAPI, formatMoney } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import DestinationSearchInput from '../components/DestinationSearchInput';
+import { FALLBACK_STAYS } from '../data/fallbackData';
 
 const PROPERTY_TYPES = [
   'All',
@@ -32,7 +34,7 @@ const AMENITY_FILTERS = [
 export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
   const { isAuthenticated, showToast } = useAuth();
 
-  const [stays, setStays] = useState([]);
+  const [stays, setStays] = useState(FALLBACK_STAYS);
   const [loading, setLoading] = useState(true);
   const [savedStayIds, setSavedStayIds] = useState(new Set());
 
@@ -52,6 +54,14 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
     }
   }, [selectedType, maxPrice, minRating, selectedAmenities, sortBy]);
 
+  const fallbackFiltered = () => FALLBACK_STAYS.filter((st) => {
+    const q = destination.trim().toLowerCase();
+    return (!q || [st.name, st.destination, st.city, st.state].join(' ').toLowerCase().includes(q)) &&
+      (selectedType === 'All' || st.propertyType === selectedType) &&
+      st.pricePerNight <= maxPrice && st.rating >= minRating &&
+      selectedAmenities.every((a) => (st.amenities || []).includes(a));
+  });
+
   const fetchStays = async () => {
     setLoading(true);
     try {
@@ -64,11 +74,9 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
         sort: sortBy
       };
       const res = await staysAPI.getAll(params);
-      if (res.success && res.stays) {
-        setStays(res.stays);
-      }
+      setStays(res?.stays?.length ? res.stays : fallbackFiltered());
     } catch (err) {
-      console.error('Failed to fetch stays:', err);
+      setStays(fallbackFiltered());
     } finally {
       setLoading(false);
     }
@@ -140,7 +148,7 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
     <div className="min-h-screen bg-[#060910] text-white pt-28 pb-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header Hero Banner */}
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#0d1628] via-[#09101d] to-[#0d1628] border border-white/10 p-6 sm:p-10 mb-8 shadow-2xl">
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#FFF1F4] via-white to-[#FFF1F4] border border-white/10 p-6 sm:p-10 mb-8 shadow-2xl">
           <div className="max-w-2xl">
             <span className="text-xs font-semibold uppercase tracking-wider text-azure-400 bg-azure-500/10 px-3 py-1 rounded-full border border-azure-500/20 inline-block mb-3">
               Curated Accommodations Across India
@@ -149,20 +157,19 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
               Iconic Mountain Chalets, Coastal Villas & Heritage Havelis.
             </h1>
             <p className="text-sm sm:text-base text-white/60">
-              Discover authentic stays handpicked for co-travellers, digital nomads, and explorers. Transparent pricing with instant sandbox reservations.
+              Discover authentic stays handpicked for co-travellers, digital nomads, and explorers. Transparent pricing with secure online payment.
             </p>
           </div>
 
           {/* Quick Search Bar */}
           <form onSubmit={handleSearchSubmit} className="mt-6 flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-              <input
-                type="text"
+            <div className="flex-1">
+              <DestinationSearchInput
                 value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder="Search destination, city, or property name (e.g. Manali, Goa, Udaipur)..."
-                className="w-full pl-11 pr-4 py-3.5 bg-black/40 border border-white/15 rounded-2xl text-white placeholder-white/40 text-sm focus:border-azure-500 focus:outline-none"
+                onChange={setDestination}
+                onPick={(dest) => setDestination(dest.name)}
+                placeholder="Search any place in India — Manali, Goa, Udaipur, Hampi…"
+                inputClassName="w-full pl-11 pr-4 py-3.5 bg-white border border-[#E3E8EF] rounded-full text-[#14181F] placeholder-[#9AA3B0] text-sm focus:border-[#FF3355] focus:outline-none"
               />
             </div>
             <button
@@ -364,7 +371,7 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                           </button>
                           <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/60 backdrop-blur-md text-white border border-white/10">
-                              {stay.propertyType}
+                              {stay.propertyType}{stay.isSample ? ' • Sample' : ''}
                             </span>
                             {stay.featured && (
                               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-saffron-500 text-white">

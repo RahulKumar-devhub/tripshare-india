@@ -1,377 +1,494 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  ShieldCheck, TrendingUp, Users, Calendar, DollarSign, 
-  BedDouble, Compass, Search, Filter, Check, X, ArrowUpRight, 
-  RefreshCw, CheckCircle2, AlertTriangle, ChevronRight, Eye
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  ShieldCheck, Users, Calendar, DollarSign, Compass, Search, X,
+  RefreshCw, Check, MessageSquare, CreditCard, MapPin, AlertTriangle
 } from 'lucide-react';
 import { adminAPI, formatMoney, formatDate } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
-export default function AdminDashboard() {
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'customers', label: 'Customers' },
+  { id: 'bookings', label: 'Bookings' },
+  { id: 'payments', label: 'Payments' },
+  { id: 'trips', label: 'Trips' },
+  { id: 'messages', label: 'Messages' },
+];
+
+const badge = (status) => {
+  const map = {
+    confirmed: 'bg-emerald-100 text-emerald-700', paid: 'bg-emerald-100 text-emerald-700',
+    completed: 'bg-sky-100 text-sky-700', demo: 'bg-amber-100 text-amber-800',
+    pending: 'bg-amber-100 text-amber-800', created: 'bg-slate-100 text-slate-700',
+    cancelled: 'bg-rose-100 text-rose-700', failed: 'bg-rose-100 text-rose-700',
+    active: 'bg-emerald-100 text-emerald-700',
+  };
+  return `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${map[status] || 'bg-slate-100 text-slate-700'}`;
+};
+
+function Table({ head, children, empty }) {
+  return (
+    <div className="bg-white border border-[#E8ECF2] rounded-3xl overflow-x-auto shadow-[0_10px_30px_rgba(20,24,31,0.06)]">
+      <table className="w-full text-left text-sm min-w-[720px]">
+        <thead>
+          <tr className="border-b border-[#EEF1F5] bg-[#FFF7F9] text-[#7A8494] text-xs uppercase tracking-wide">
+            {head.map((h) => <th key={h} className="p-4 font-bold">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#EEF1F5]">{children}</tbody>
+      </table>
+      {empty && <p className="p-8 text-center text-sm text-[#7A8494]">{empty}</p>}
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <div className="mt-5">
+      <h4 className="text-sm font-extrabold uppercase tracking-wide text-[#FF3355] mb-2">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
+export default function AdminDashboard({ onOpenAuth }) {
   const { user, isAuthenticated, showToast } = useAuth();
-
-  const [metrics, setMetrics] = useState(null);
-  const [analytics, setAnalytics] = useState(null);
-  const [usersList, setUsersList] = useState([]);
-  const [userSearch, setUserSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'users' | 'bookings' | 'system'
+  const [loadError, setLoadError] = useState('');
+  const [stats, setStats] = useState(null);
+  const [recentBookings, setRecentBookings] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [bookings, setBookings] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [trips, setTrips] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [bookingFilter, setBookingFilter] = useState('all');
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [customerDetail, setCustomerDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
-  // Bookings management
-  const [adminBookings, setAdminBookings] = useState([]);
-  const [bookingStatusFilter, setBookingStatusFilter] = useState('all');
+  const isAdmin = isAuthenticated && user?.role === 'admin';
 
-  useEffect(() => {
-    if (isAuthenticated && user?.role === 'admin') {
-      loadAdminData();
-    }
-  }, [isAuthenticated, user]);
-
-  const loadAdminData = async () => {
+  const loadAdminData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
+    const [statsRes, custRes, bookRes, payRes, tripRes, msgRes] = await Promise.allSettled([
+      adminAPI.getStats(),
+      adminAPI.getCustomers({ search: customerSearch }),
+      adminAPI.getBookings(),
+      adminAPI.getPayments(),
+      adminAPI.getTrips(),
+      adminAPI.getMessages(),
+    ]);
+    const val = (r) => (r.status === 'fulfilled' ? r.value : null);
+    if (val(statsRes)?.stats) { setStats(val(statsRes).stats); setRecentBookings(val(statsRes).recentBookings || []); }
+    if (val(custRes)) setCustomers(val(custRes).customers || val(custRes).users || []);
+    if (val(bookRes)) setBookings(val(bookRes).bookings || []);
+    if (val(payRes)) setPayments(val(payRes).payments || []);
+    if (val(tripRes)) setTrips(val(tripRes).trips || []);
+    if (val(msgRes)) setMessages(val(msgRes).messages || []);
+    const failed = [statsRes, custRes, bookRes, payRes, tripRes, msgRes].filter((r) => r.status === 'rejected');
+    if (failed.length === 6) {
+      setLoadError('Could not load admin data. The backend may be offline, or your admin session has expired — log in again as admin and tap Refresh.');
+    } else if (failed.length > 0) {
+      setLoadError('Some admin sections could not be loaded from the server. Showing what is available.');
+    }
+    setLoading(false);
+  }, [customerSearch]);
+
+  useEffect(() => { if (isAdmin) loadAdminData(); }, [isAdmin]); // initial load
+  useEffect(() => {
+    if (!isAdmin) return;
+    const t = setTimeout(() => {
+      adminAPI.getCustomers({ search: customerSearch })
+        .then((res) => setCustomers(res.customers || res.users || []))
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(t);
+  }, [customerSearch, isAdmin]);
+
+  const openCustomer = async (customer) => {
+    setSelectedCustomer(customer);
+    setCustomerDetail(null);
+    setDetailLoading(true);
     try {
-      const [mRes, aRes, uRes] = await Promise.allSettled([
-        adminAPI.getMetrics(),
-        adminAPI.getAnalytics(),
-        adminAPI.getUsers({ search: userSearch })
-      ]);
-
-      if (mRes.status === 'fulfilled' && mRes.value) setMetrics(mRes.value.metrics);
-      if (aRes.status === 'fulfilled' && aRes.value) setAnalytics(aRes.value);
-      if (uRes.status === 'fulfilled' && uRes.value) setUsersList(uRes.value.users || []);
-
-      // Also fetch bookings list for admin
-      const token = localStorage.getItem('ts_token');
-      const bRes = await fetch('/api/bookings', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const bData = await bRes.json();
-      if (bData.success && bData.bookings) {
-        setAdminBookings(bData.bookings);
-      }
+      const res = await adminAPI.getCustomer(customer._id);
+      setCustomerDetail(res);
     } catch (err) {
-      console.error('Failed to load admin data:', err);
+      showToast(err.message || 'Could not load customer detail', 'error');
     } finally {
-      setLoading(false);
+      setDetailLoading(false);
     }
   };
 
-  const handleToggleVerifyUser = async (targetUser) => {
+  const handleToggleVerify = async (target) => {
     try {
-      const res = await adminAPI.updateUser(targetUser._id, { verified: !targetUser.verified });
+      const res = await adminAPI.updateUser(target._id, { verified: !target.verified });
       if (res.success) {
-        showToast(`User ${!targetUser.verified ? 'verified' : 'unverified'} successfully!`, 'success');
-        setUsersList(usersList.map((u) => u._id === targetUser._id ? { ...u, verified: !u.verified } : u));
+        showToast(`User ${!target.verified ? 'verified' : 'unverified'} successfully!`, 'success');
+        setCustomers((list) => list.map((u) => (u._id === target._id ? { ...u, verified: !u.verified } : u)));
       }
     } catch (err) {
       showToast('Could not update user', 'error');
     }
   };
 
-  const handleUpdateBookingStatus = async (bookingId, status) => {
+  const handleBookingStatus = async (bookingId, status) => {
     try {
       const res = await adminAPI.updateBooking(bookingId, status);
       if (res.success) {
         showToast(`Booking marked as ${status}`, 'success');
-        setAdminBookings(adminBookings.map((b) => b._id === bookingId ? { ...b, status } : b));
+        setBookings((list) => list.map((b) => (b._id === bookingId ? { ...b, status } : b)));
       }
     } catch (err) {
       showToast('Could not update booking status', 'error');
     }
   };
 
-  if (!isAuthenticated || user?.role !== 'admin') {
+  if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-[#060910] text-white pt-32 pb-20 flex items-center justify-center">
-        <div className="text-center max-w-md p-8 bg-[#0c111d] rounded-3xl border border-white/10">
-          <ShieldCheck className="w-12 h-12 text-rose-500 mx-auto mb-3" />
-          <h2 className="text-2xl font-bold text-white mb-2">Restricted Access</h2>
-          <p className="text-xs text-white/60 mb-4">
-            The platform command center is restricted to authenticated administrator accounts.
+      <div className="min-h-screen bg-white pt-32 pb-20 flex items-center justify-center px-4">
+        <div className="text-center max-w-md w-full p-8 bg-white rounded-3xl border border-[#E8ECF2] shadow-[0_18px_44px_rgba(20,24,31,0.10)]">
+          <ShieldCheck className="w-12 h-12 text-[#FF3355] mx-auto mb-3" />
+          <h2 className="text-2xl font-display font-extrabold text-[#14181F] mb-2">Admin Access Only</h2>
+          <p className="text-sm text-[#5B6575] mb-4">
+            {isAuthenticated
+              ? `You are logged in as ${user?.email || 'a traveller'}, but this account does not have the admin role.`
+              : 'You are not logged in. The admin panel needs an administrator account.'}
           </p>
-          <div className="p-3 bg-white/5 rounded-xl text-[11px] text-white/50 text-left font-mono">
-            Demo admin credentials: <br />
-            Email: admin@tripshare.in <br />
-            Pass: Admin@12345
+          <div className="p-4 bg-[#FFF7F9] border border-[#F6E3E9] rounded-2xl text-sm text-[#3D4654] text-left space-y-1.5 mb-5">
+            <p className="font-bold text-[#14181F]">How the admin logs in</p>
+            <p>1. Tap <strong>Login</strong> and sign in with the admin email and password set up on the server (seeded admin account).</p>
+            <p>2. Accounts with the <strong>admin</strong> role see the “Admin” link in the navbar.</p>
+            <p>3. Passwords are never shown in this panel.</p>
           </div>
+          {onOpenAuth && (
+            <button onClick={() => onOpenAuth('login')} className="btn-saffron px-6 py-3 rounded-full text-sm font-bold">
+              Login as Admin
+            </button>
+          )}
         </div>
       </div>
     );
   }
 
-  const filteredBookings = bookingStatusFilter === 'all'
-    ? adminBookings
-    : adminBookings.filter((b) => b.status === bookingStatusFilter);
+  const filteredBookings = bookingFilter === 'all' ? bookings : bookings.filter((b) => b.status === bookingFilter);
+  const statCards = [
+    { label: 'Customers', value: stats?.users ?? customers.length, icon: Users },
+    { label: 'Bookings', value: stats?.bookings ?? bookings.length, icon: Calendar },
+    { label: 'Paid Revenue (real payments only)', value: formatMoney(stats?.revenue || 0), icon: DollarSign },
+    { label: 'Payments', value: `${stats?.payments ?? payments.length}${stats?.demoPayments ? ` (${stats.demoPayments} demo)` : ''}`, icon: CreditCard },
+    { label: 'Trips', value: stats?.trips ?? trips.length, icon: Compass },
+    { label: 'Destinations', value: stats?.destinations ?? '—', icon: MapPin },
+    { label: 'Messages', value: stats?.messages ?? messages.length, icon: MessageSquare },
+    { label: 'Paid Payments', value: stats?.paidPayments ?? payments.filter((p) => p.status === 'paid').length, icon: ShieldCheck },
+  ];
+
+  const detail = customerDetail;
+  const detailCustomer = detail?.customer || selectedCustomer;
 
   return (
-    <div className="min-h-screen bg-[#060910] text-white pt-28 pb-24">
+    <div className="min-h-screen bg-white text-[#14181F] pt-28 pb-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-6 mb-8 flex-wrap gap-4">
+        <div className="flex items-start justify-between border-b border-[#EEF1F5] pb-6 mb-6 flex-wrap gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-saffron-500/10 border border-saffron-500/30 text-saffron-400 text-xs font-semibold uppercase tracking-wider mb-2">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Platform Administration & Control</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF1F4] border border-[#FFD3DD] text-[#FF3355] text-xs font-bold uppercase tracking-wider mb-2">
+              <ShieldCheck className="w-3.5 h-3.5" /> Platform Administration
             </div>
-            <h1 className="text-3xl sm:text-4xl font-display font-extrabold text-white">
-              TripShare India Command Center
-            </h1>
-            <p className="text-xs sm:text-sm text-white/60">
-              Live marketplace telemetry, analytics, user verifications, and booking state controls.
-            </p>
+            <h1 className="text-3xl sm:text-4xl font-display font-extrabold">TripShare India Admin</h1>
+            <p className="text-sm text-[#5B6575]">Customers, bookings, payments, trips and messages — live from the server.</p>
           </div>
-
-          {/* Navigation Controls */}
-          <div className="flex items-center gap-2 bg-[#0c111d] p-1.5 rounded-2xl border border-white/10">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                activeTab === 'overview' ? 'bg-saffron-500 text-white shadow-saffron' : 'text-white/70 hover:text-white'
-              }`}
-            >
-              Overview & Analytics
-            </button>
-            <button
-              onClick={() => setActiveTab('bookings')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                activeTab === 'bookings' ? 'bg-saffron-500 text-white shadow-saffron' : 'text-white/70 hover:text-white'
-              }`}
-            >
-              Bookings ({adminBookings.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('users')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                activeTab === 'users' ? 'bg-saffron-500 text-white shadow-saffron' : 'text-white/70 hover:text-white'
-              }`}
-            >
-              Users ({usersList.length})
-            </button>
-          </div>
+          <button onClick={loadAdminData} className="btn-outline px-4 py-2.5 rounded-full text-sm font-bold flex items-center gap-2">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </button>
         </div>
 
-        {/* TAB 1: Overview & Analytics */}
+        <div className="flex flex-wrap gap-2 mb-8">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-5 py-2.5 rounded-full text-sm font-bold border transition-all ${
+                activeTab === tab.id
+                  ? 'bg-[#FF3355] text-white border-[#FF3355] shadow-[0_8px_20px_rgba(255,51,85,0.25)]'
+                  : 'bg-white text-[#3D4654] border-[#E3E8EF] hover:border-[#FF3355] hover:text-[#FF3355]'
+              }`}
+            >
+              {tab.label}
+              {tab.id === 'customers' && ` (${customers.length})`}
+              {tab.id === 'bookings' && ` (${bookings.length})`}
+              {tab.id === 'payments' && ` (${payments.length})`}
+              {tab.id === 'trips' && ` (${trips.length})`}
+              {tab.id === 'messages' && ` (${messages.length})`}
+            </button>
+          ))}
+        </div>
+
+        {loadError && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl text-sm text-amber-800 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" /> {loadError}
+          </div>
+        )}
+        {loading && <p className="text-sm text-[#7A8494] mb-4">Loading admin data…</p>}
+
         {activeTab === 'overview' && (
           <div className="space-y-8">
-            {/* KPI Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-5 bg-[#0c111d] border border-white/10 rounded-2xl shadow-xl">
-                <span className="text-xs text-white/50 block mb-1">Gross Platform GMV</span>
-                <span className="text-2xl font-display font-extrabold text-emerald-400 font-mono">
-                  {formatMoney(metrics?.totalRevenue || 0)}
-                </span>
-                <span className="text-[10px] text-white/40 block mt-1">From confirmed bookings</span>
-              </div>
-
-              <div className="p-5 bg-[#0c111d] border border-white/10 rounded-2xl shadow-xl">
-                <span className="text-xs text-white/50 block mb-1">Total Verified Explorers</span>
-                <span className="text-2xl font-display font-extrabold text-white font-mono">
-                  {metrics?.totalUsers || 0}
-                </span>
-                <span className="text-[10px] text-emerald-400 block mt-1">+{metrics?.newUsersWeek || 0} this week</span>
-              </div>
-
-              <div className="p-5 bg-[#0c111d] border border-white/10 rounded-2xl shadow-xl">
-                <span className="text-xs text-white/50 block mb-1">Active Expeditions</span>
-                <span className="text-2xl font-display font-extrabold text-saffron-400 font-mono">
-                  {metrics?.activeTrips || 0} Trips
-                </span>
-                <span className="text-[10px] text-white/40 block mt-1">Published community journeys</span>
-              </div>
-
-              <div className="p-5 bg-[#0c111d] border border-white/10 rounded-2xl shadow-xl">
-                <span className="text-xs text-white/50 block mb-1">Inventory Portfolio</span>
-                <span className="text-2xl font-display font-extrabold text-azure-400 font-mono">
-                  {(metrics?.totalExperiences || 0) + (metrics?.totalStays || 0)} Units
-                </span>
-                <span className="text-[10px] text-white/40 block mt-1">
-                  {metrics?.totalExperiences || 0} experiences • {metrics?.totalStays || 0} stays
-                </span>
-              </div>
+              {statCards.map(({ label, value, icon: Icon }) => (
+                <div key={label} className="p-5 bg-white border border-[#E8ECF2] rounded-3xl shadow-[0_10px_30px_rgba(20,24,31,0.06)]">
+                  <Icon className="w-5 h-5 text-[#FF3355] mb-2" />
+                  <span className="text-2xl font-display font-extrabold block">{value}</span>
+                  <span className="text-sm text-[#5B6575]">{label}</span>
+                </div>
+              ))}
             </div>
-
-            {/* Analytics Charts & Distributions */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              {/* Monthly Booking Velocity Chart */}
-              <div className="lg:col-span-8 bg-[#0c111d] border border-white/10 rounded-3xl p-6 shadow-xl space-y-4">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-400" /> Monthly Revenue & Booking Velocity
-                </h3>
-
-                <div className="grid grid-cols-6 gap-2 pt-6 items-end h-56 border-b border-white/10 pb-4">
-                  {(analytics?.monthlyBookings || []).map((m, idx) => (
-                    <div key={idx} className="flex flex-col items-center gap-2 h-full justify-end">
-                      <span className="text-[10px] font-mono text-emerald-400 font-bold">
-                        {m.revenue > 0 ? `₹${Math.round(m.revenue / 1000)}k` : '₹0'}
-                      </span>
-                      <div
-                        className="w-full max-w-[36px] bg-gradient-to-t from-azure-500 to-saffron-500 rounded-t-xl transition-all"
-                        style={{ height: `${Math.max(15, (m.bookings || 1) * 28)}px` }}
-                      />
-                      <span className="text-[10px] text-white/40 font-mono">{m.month}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Popular Destinations Breakdown */}
-              <div className="lg:col-span-4 bg-[#0c111d] border border-white/10 rounded-3xl p-6 shadow-xl space-y-3">
-                <h3 className="text-sm font-bold text-white mb-2">Trending Travel Corridors</h3>
-                <div className="space-y-2">
-                  {(analytics?.popularDestinations || []).map((d) => (
-                    <div key={d.destination} className="p-3 bg-white/5 rounded-xl flex items-center justify-between">
-                      <span className="text-xs font-semibold text-white">{d.destination}</span>
-                      <span className="text-xs font-mono font-bold text-saffron-400">{d.count} Trips</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <div>
+              <h2 className="text-lg font-extrabold mb-3">Recent Bookings</h2>
+              <Table head={['Reference', 'Item', 'Customer', 'Amount', 'Payment', 'Status']} empty={recentBookings.length ? null : 'No bookings yet.'}>
+                {recentBookings.map((b) => (
+                  <tr key={b._id} className="hover:bg-[#FFF7F9]">
+                    <td className="p-4 font-mono font-bold text-[#FF3355]">{b.bookingReference || b._id}</td>
+                    <td className="p-4 font-semibold">{b.event?.title || b.stay?.name || b.bookingType || 'Booking'}</td>
+                    <td className="p-4">{b.user?.fullName || b.customerInfo?.fullName || '—'}<span className="block text-xs text-[#7A8494]">{b.user?.email || b.customerInfo?.email || ''}</span></td>
+                    <td className="p-4 font-bold">{formatMoney(b.totalAmount)}</td>
+                    <td className="p-4"><span className={badge(b.paymentStatus)}>{b.paymentStatus || 'pending'}</span></td>
+                    <td className="p-4"><span className={badge(b.status)}>{b.status}</span></td>
+                  </tr>
+                ))}
+              </Table>
             </div>
           </div>
         )}
 
-        {/* TAB 2: Bookings Management */}
+        {activeTab === 'customers' && (
+          <div className="space-y-4">
+            <div className="relative max-w-md">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9AA3B0]" />
+              <input
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search customers by name, email or city…"
+                className="w-full pl-11 pr-4 py-3 bg-white border border-[#E3E8EF] rounded-full text-sm focus:border-[#FF3355] focus:outline-none"
+              />
+            </div>
+            <Table head={['Customer', 'City', 'Style', 'Bookings', 'Total Spent (paid)', 'Verified', 'Role', '']} empty={customers.length ? null : 'No customers found.'}>
+              {customers.map((c) => (
+                <tr key={c._id} onClick={() => openCustomer(c)} className="hover:bg-[#FFF7F9] cursor-pointer">
+                  <td className="p-4">
+                    <span className="font-bold block">{c.fullName || c.name}</span>
+                    <span className="text-xs text-[#7A8494]">{c.email}</span>
+                  </td>
+                  <td className="p-4">{c.city || 'India'}</td>
+                  <td className="p-4">{c.travelStyle || '—'}</td>
+                  <td className="p-4 font-semibold">{c.bookingsCount ?? '—'}</td>
+                  <td className="p-4 font-semibold">{formatMoney(c.totalSpent || 0)}</td>
+                  <td className="p-4">{c.verified
+                    ? <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold inline-flex items-center gap-1"><Check className="w-3 h-3" /> Verified</span>
+                    : <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Unverified</span>}
+                  </td>
+                  <td className="p-4 uppercase text-xs font-bold text-[#5B6575]">{c.role}</td>
+                  <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
+                    <button onClick={() => handleToggleVerify(c)} className="btn-outline text-xs py-1.5 px-3 rounded-full font-semibold">
+                      {c.verified ? 'Revoke Verify' : 'Verify'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+            <p className="text-sm text-[#7A8494]">Click a customer row to see their full profile, bookings, payments, trips, expenses and messages.</p>
+          </div>
+        )}
+
         {activeTab === 'bookings' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                {['all', 'confirmed', 'completed', 'cancelled'].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setBookingStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all ${
-                      bookingStatusFilter === status
-                        ? 'bg-saffron-500 text-white'
-                        : 'bg-[#0f1628] text-white/60 hover:text-white'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap gap-2">
+              {['all', 'pending', 'confirmed', 'completed', 'cancelled'].map((status) => (
+                <button key={status} onClick={() => setBookingFilter(status)}
+                  className={`px-4 py-1.5 rounded-full text-sm font-bold border capitalize ${bookingFilter === status ? 'bg-[#FF3355] text-white border-[#FF3355]' : 'bg-white border-[#E3E8EF] text-[#3D4654]'}`}>
+                  {status}
+                </button>
+              ))}
             </div>
-
-            <div className="bg-[#0c111d] border border-white/10 rounded-3xl overflow-hidden shadow-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-white/10 bg-white/5 text-white/40 font-mono text-[11px] uppercase">
-                    <th className="p-4">Reference</th>
-                    <th className="p-4">Item & Type</th>
-                    <th className="p-4">Customer</th>
-                    <th className="p-4">Amount</th>
-                    <th className="p-4">Status</th>
-                    <th className="p-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {filteredBookings.map((b) => (
-                    <tr key={b._id} className="hover:bg-white/5 transition-colors">
-                      <td className="p-4 font-mono font-bold text-saffron-400">
-                        {b.bookingReference}
-                      </td>
-                      <td className="p-4">
-                        <span className="font-semibold text-white block">
-                          {b.event?.title || b.stay?.name || 'Travel Item'}
-                        </span>
-                        <span className="text-[10px] text-white/40 capitalize">{b.bookingType}</span>
-                      </td>
-                      <td className="p-4">
-                        <span className="text-white block font-medium">{b.customerInfo?.fullName || b.user?.fullName}</span>
-                        <span className="text-[10px] text-white/40">{b.customerInfo?.email || b.user?.email}</span>
-                      </td>
-                      <td className="p-4 font-mono font-bold text-white">
-                        {formatMoney(b.totalAmount)}
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${
-                          b.status === 'confirmed' ? 'bg-emerald-500/20 text-emerald-400' :
-                          b.status === 'completed' ? 'bg-azure-500/20 text-azure-400' :
-                          'bg-rose-500/20 text-rose-400'
-                        }`}>
-                          {b.status}
-                        </span>
-                      </td>
-                      <td className="p-4 text-right">
-                        <select
-                          value={b.status}
-                          onChange={(e) => handleUpdateBookingStatus(b._id, e.target.value)}
-                          className="bg-[#0f1628] border border-white/10 rounded-lg text-[11px] text-white px-2 py-1 focus:outline-none cursor-pointer"
-                        >
-                          <option value="confirmed">Confirmed</option>
-                          <option value="completed">Completed</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table head={['Reference', 'Item', 'Customer', 'Date', 'Amount', 'Payment', 'Status', 'Change']} empty={filteredBookings.length ? null : 'No bookings in this state.'}>
+              {filteredBookings.map((b) => (
+                <tr key={b._id} className="hover:bg-[#FFF7F9]">
+                  <td className="p-4 font-mono font-bold text-[#FF3355]">{b.bookingReference || b._id}</td>
+                  <td className="p-4"><span className="font-semibold block">{b.event?.title || b.stay?.name || 'Travel item'}</span><span className="text-xs text-[#7A8494] capitalize">{b.bookingType}</span></td>
+                  <td className="p-4">{b.customerInfo?.fullName || b.user?.fullName || '—'}<span className="block text-xs text-[#7A8494]">{b.customerInfo?.email || b.user?.email || ''}</span></td>
+                  <td className="p-4">{formatDate(b.checkInDate || b.createdAt)}</td>
+                  <td className="p-4 font-bold">{formatMoney(b.totalAmount)}</td>
+                  <td className="p-4"><span className={badge(b.paymentStatus)}>{b.paymentStatus || 'pending'}</span></td>
+                  <td className="p-4"><span className={badge(b.status)}>{b.status}</span></td>
+                  <td className="p-4">
+                    <select value={b.status} onChange={(e) => handleBookingStatus(b._id, e.target.value)}
+                      className="border border-[#E3E8EF] rounded-full text-sm px-3 py-1.5 bg-white cursor-pointer">
+                      <option value="pending">Pending</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </Table>
           </div>
         )}
 
-        {/* TAB 3: Users Management */}
-        {activeTab === 'users' && (
-          <div className="space-y-4">
-            <div className="bg-[#0c111d] border border-white/10 rounded-3xl overflow-hidden shadow-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-white/10 bg-white/5 text-white/40 font-mono text-[11px] uppercase">
-                    <th className="p-4">Traveller</th>
-                    <th className="p-4">City</th>
-                    <th className="p-4">Travel Persona</th>
-                    <th className="p-4">Verification</th>
-                    <th className="p-4">Role</th>
-                    <th className="p-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {usersList.map((u) => (
-                    <tr key={u._id} className="hover:bg-white/5 transition-colors">
-                      <td className="p-4 flex items-center gap-3">
-                        <img
-                          src={u.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
-                          alt={u.fullName}
-                          className="w-9 h-9 rounded-full object-cover border border-white/10"
-                        />
-                        <div>
-                          <span className="font-bold text-white block">{u.fullName}</span>
-                          <span className="text-[10px] text-white/40">{u.email}</span>
-                        </div>
-                      </td>
-                      <td className="p-4 text-white/80">{u.city || 'India'}</td>
-                      <td className="p-4">
-                        <span className="text-white/80 block">{u.travelStyle}</span>
-                        <span className="text-[10px] text-white/40">{u.budgetLevel}</span>
-                      </td>
-                      <td className="p-4">
-                        {u.verified ? (
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[10px] flex items-center gap-1 w-max">
-                            <Check className="w-3 h-3" /> Verified
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded bg-white/10 text-white/50 text-[10px] w-max block">
-                            Unverified
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-4 font-mono uppercase text-[10px] text-white/60">{u.role}</td>
-                      <td className="p-4 text-right">
-                        <button
-                          onClick={() => handleToggleVerifyUser(u)}
-                          className="btn-outline text-[11px] py-1 px-3 rounded-lg"
-                        >
-                          {u.verified ? 'Revoke Verify' : 'Verify User'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        {activeTab === 'payments' && (
+          <Table head={['Payment / Order', 'Customer', 'Booking', 'Amount', 'Method', 'Status', 'Date']} empty={payments.length ? null : 'No payments recorded yet. Demo payments appear here labelled DEMO.'}>
+            {payments.map((p) => (
+              <tr key={p._id} className="hover:bg-[#FFF7F9]">
+                <td className="p-4 font-mono text-xs">{p.razorpayPaymentId || p.razorpayOrderId || p._id}</td>
+                <td className="p-4">{p.user?.fullName || '—'}<span className="block text-xs text-[#7A8494]">{p.user?.email || ''}</span></td>
+                <td className="p-4 font-mono text-xs">{p.booking?.bookingReference || '—'}</td>
+                <td className="p-4 font-bold">{formatMoney(p.amount ?? (p.amountPaise || 0) / 100)}</td>
+                <td className="p-4 capitalize">{p.method || (p.demo ? 'demo' : 'razorpay')}</td>
+                <td className="p-4"><span className={badge(p.status)}>{p.status === 'demo' ? 'DEMO (no real money)' : p.status}</span></td>
+                <td className="p-4">{formatDate(p.createdAt)}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+
+        {activeTab === 'trips' && (
+          <Table head={['Trip', 'Route', 'Organiser', 'Dates', 'Budget / person', 'Members', 'Status']} empty={trips.length ? null : 'No community trips yet.'}>
+            {trips.map((t) => (
+              <tr key={t._id} className="hover:bg-[#FFF7F9]">
+                <td className="p-4 font-semibold">{t.title}<span className="block text-xs text-[#7A8494]">{t.destination}</span></td>
+                <td className="p-4">{t.fromCity} → {t.toCity}</td>
+                <td className="p-4">{t.organizer?.fullName || '—'}<span className="block text-xs text-[#7A8494]">{t.organizer?.email || ''}</span></td>
+                <td className="p-4">{formatDate(t.startDate)} – {formatDate(t.endDate)}</td>
+                <td className="p-4 font-bold">{formatMoney(t.budget)}</td>
+                <td className="p-4">{t.members?.length || 0} / {t.groupSize}</td>
+                <td className="p-4"><span className={badge(t.status)}>{t.status}</span></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+
+        {activeTab === 'messages' && (
+          <Table head={['From', 'To', 'Message', 'Trip', 'Date']} empty={messages.length ? null : 'No user messages yet.'}>
+            {messages.map((m) => (
+              <tr key={m._id} className="hover:bg-[#FFF7F9] align-top">
+                <td className="p-4">{m.sender?.fullName || '—'}<span className="block text-xs text-[#7A8494]">{m.sender?.email || ''}</span></td>
+                <td className="p-4">{m.recipient?.fullName || '—'}<span className="block text-xs text-[#7A8494]">{m.recipient?.email || ''}</span></td>
+                <td className="p-4 max-w-md"><span className="line-clamp-3">{m.text || m.content || m.message || ''}</span></td>
+                <td className="p-4">{m.trip?.title || '—'}</td>
+                <td className="p-4 whitespace-nowrap">{formatDate(m.createdAt)}</td>
+              </tr>
+            ))}
+          </Table>
         )}
       </div>
+
+      {/* Customer detail drawer */}
+      {selectedCustomer && (
+        <div className="fixed inset-0 z-[80] bg-black/45" onClick={() => setSelectedCustomer(null)}>
+          <aside
+            className="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl overflow-y-auto p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-2xl font-display font-extrabold">{detailCustomer?.fullName || detailCustomer?.name}</h3>
+                <p className="text-sm text-[#5B6575]">{detailCustomer?.email} • {detailCustomer?.city || 'India'} • {detailCustomer?.travelStyle || 'Traveller'}</p>
+                <p className="text-sm text-[#5B6575] mt-1">
+                  Role: <strong className="uppercase">{detailCustomer?.role}</strong> • {detailCustomer?.verified ? 'Verified' : 'Unverified'}
+                  {detailCustomer?.createdAt ? ` • Joined ${formatDate(detailCustomer.createdAt)}` : ''}
+                </p>
+                {detailCustomer?.bio && <p className="text-sm text-[#3D4654] mt-2">{detailCustomer.bio}</p>}
+                {(detailCustomer?.interests || []).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {detailCustomer.interests.map((i) => (
+                      <span key={i} className="px-2.5 py-1 rounded-full bg-[#FFF1F4] text-xs font-semibold text-[#3D4654]">{i}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button onClick={() => setSelectedCustomer(null)} className="p-2 rounded-full border border-[#E3E8EF] hover:border-[#FF3355] hover:text-[#FF3355]" aria-label="Close customer detail">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {detailLoading && <p className="text-sm text-[#7A8494] mt-6">Loading full customer record…</p>}
+
+            {detail && (
+              <>
+                <div className="grid grid-cols-3 gap-3 mt-5 text-center">
+                  {[
+                    ['Bookings', detail.summary?.bookingsCount ?? detail.bookings?.length ?? 0],
+                    ['Total spent (paid)', formatMoney(detail.summary?.totalSpent || 0)],
+                    ['Messages', detail.summary?.messagesCount ?? detail.messages?.length ?? 0],
+                  ].map(([label, value]) => (
+                    <div key={label} className="p-3 bg-[#FFF7F9] border border-[#F6E3E9] rounded-2xl">
+                      <span className="font-extrabold block">{value}</span>
+                      <span className="text-xs text-[#5B6575]">{label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <Section title={`Bookings (${detail.bookings?.length || 0})`}>
+                  {(detail.bookings || []).length === 0 ? <p className="text-sm text-[#7A8494]">No bookings.</p> :
+                    detail.bookings.map((b) => (
+                      <div key={b._id} className="flex items-center justify-between gap-3 py-2 border-b border-[#EEF1F5] text-sm">
+                        <span><strong className="font-mono text-[#FF3355]">{b.bookingReference || b._id}</strong>
+                          <span className="block text-xs text-[#7A8494]">{b.event?.title || b.stay?.name || b.bookingType} • {formatDate(b.checkInDate || b.createdAt)}</span></span>
+                        <span className="text-right"><strong>{formatMoney(b.totalAmount)}</strong>
+                          <span className="block"><span className={badge(b.paymentStatus)}>{b.paymentStatus || 'pending'}</span></span></span>
+                      </div>
+                    ))}
+                </Section>
+
+                <Section title={`Payments (${detail.payments?.length || 0})`}>
+                  {(detail.payments || []).length === 0 ? <p className="text-sm text-[#7A8494]">No payments.</p> :
+                    detail.payments.map((p) => (
+                      <div key={p._id} className="flex items-center justify-between gap-3 py-2 border-b border-[#EEF1F5] text-sm">
+                        <span className="font-mono text-xs">{p.razorpayPaymentId || p.razorpayOrderId || p._id}
+                          <span className="block text-xs text-[#7A8494]">{formatDate(p.createdAt)}</span></span>
+                        <span className="text-right"><strong>{formatMoney(p.amount ?? (p.amountPaise || 0) / 100)}</strong>
+                          <span className="block"><span className={badge(p.status)}>{p.status === 'demo' ? 'DEMO' : p.status}</span></span></span>
+                      </div>
+                    ))}
+                </Section>
+
+                <Section title={`Trips created (${detail.tripsCreated?.length || 0}) • joined (${detail.tripsJoined?.length || 0})`}>
+                  {[...(detail.tripsCreated || []), ...(detail.tripsJoined || [])].length === 0
+                    ? <p className="text-sm text-[#7A8494]">No trips.</p>
+                    : [...(detail.tripsCreated || []), ...(detail.tripsJoined || [])].map((t) => (
+                      <div key={t._id} className="py-2 border-b border-[#EEF1F5] text-sm">
+                        <strong>{t.title}</strong>
+                        <span className="block text-xs text-[#7A8494]">{t.fromCity} → {t.toCity} • {formatDate(t.startDate)} • {formatMoney(t.budget)}/person</span>
+                      </div>
+                    ))}
+                </Section>
+
+                <Section title={`Expenses (${detail.expenses?.length || 0})`}>
+                  {(detail.expenses || []).length === 0 ? <p className="text-sm text-[#7A8494]">No expenses.</p> :
+                    detail.expenses.map((e) => (
+                      <div key={e._id} className="flex items-center justify-between py-2 border-b border-[#EEF1F5] text-sm">
+                        <span>{e.title || e.description || e.category || 'Expense'}
+                          <span className="block text-xs text-[#7A8494]">{formatDate(e.date || e.createdAt)}</span></span>
+                        <strong>{formatMoney(e.amount)}</strong>
+                      </div>
+                    ))}
+                </Section>
+
+                <Section title={`Messages (${detail.messages?.length || 0})`}>
+                  {(detail.messages || []).length === 0 ? <p className="text-sm text-[#7A8494]">No messages.</p> :
+                    detail.messages.slice(0, 20).map((m) => (
+                      <div key={m._id} className="py-2 border-b border-[#EEF1F5] text-sm">
+                        <span className="text-xs text-[#7A8494]">{m.sender?.fullName || 'Customer'} → {m.recipient?.fullName || '—'} • {formatDate(m.createdAt)}</span>
+                        <span className="block">{m.text || m.content || m.message || ''}</span>
+                      </div>
+                    ))}
+                </Section>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

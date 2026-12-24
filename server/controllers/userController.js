@@ -47,10 +47,14 @@ const updateProfile = async (req, res) => {
   }
 };
 
-// GET /api/users/profile/:id - public - get full public travel profile with trips
+// GET /api/users/profile/:id - public - get public travel profile with trips.
+// Allow-list select only: email/phone/password/tokens/role are never returned
+// on this public endpoint. (Own full profile: GET /api/auth/me.)
 const getUserProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password -resetToken -resetTokenExpires');
+    const user = await User.findById(req.params.id).select(
+      'fullName city bio profileImage travelStyle interests budgetLevel adventureLevel accommodationPref transportPref groupPreference destinationsVisited bucketList verified socialLinks createdAt'
+    );
     if (!user) return res.status(404).json({ success: false, message: 'Traveler not found.' });
 
     // Fetch user's created trips

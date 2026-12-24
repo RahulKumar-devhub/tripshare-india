@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Trip = require('../models/Trip');
 const BuddyRequest = require('../models/BuddyRequest');
@@ -23,8 +24,10 @@ const matchBuddies = async (req, res) => {
 
     // 1. Fetch potential buddy users from MongoDB (exclude current user)
     const userQuery = currentUserId ? { _id: { $ne: currentUserId } } : {};
+    // Public matching: NEVER select email/phone — contact details are only
+    // shared after both users connect through the app, not in match results.
     const allUsers = await User.find(userQuery).select(
-      'fullName email phone city bio profileImage travelStyle interests budgetLevel adventureLevel accommodationPref transportPref groupPreference destinationsVisited bucketList verified socialLinks createdAt'
+      'fullName city bio profileImage travelStyle interests budgetLevel adventureLevel accommodationPref transportPref groupPreference destinationsVisited bucketList verified socialLinks createdAt'
     );
 
     // 2. Fetch active trips to see who is travelling where
@@ -213,6 +216,10 @@ const matchBuddies = async (req, res) => {
         }
       }
 
+      if (matchReasons.length === 0) {
+        matchReasons.push('Open to meeting new travel buddies across India');
+      }
+
       scoredUsers.push({
         user: {
           _id: user._id,
@@ -233,7 +240,15 @@ const matchBuddies = async (req, res) => {
         compatibility: finalScore,
         matchReasons,
         commonInterests,
-        upcomingTrips: userTrips.slice(0, 2),
+        // Only public trip summary fields — never meetingPoint/itinerary/members.
+        upcomingTrips: userTrips.slice(0, 2).map((t) => ({
+          _id: t._id,
+          title: t.title,
+          destination: t.destination,
+          toCity: t.toCity,
+          startDate: t.startDate,
+          endDate: t.endDate
+        })),
         connectionStatus,
         requestId: existingRequestId
       });
@@ -271,6 +286,9 @@ const sendBuddyRequest = async (req, res) => {
     if (!targetUserId) {
       return res.status(400).json({ success: false, message: 'Target user ID is required.' });
     }
+    if (!mongoose.isValidObjectId(targetUserId)) {
+      return res.status(400).json({ success: false, message: 'Invalid target user ID.' });
+    }
     if (String(targetUserId) === String(req.user._id)) {
       return res.status(400).json({ success: false, message: 'You cannot connect with yourself.' });
     }
@@ -298,22 +316,35 @@ const sendBuddyRequest = async (req, res) => {
       }
     }
 
-    const request = await BuddyRequest.create({
-      fromUser: req.user._id,
-      toUser: toUserId,
-      trip: tripId || null,
-      destination: destination || '',
-      message: message || 'Hi! Let\'s connect and travel India together!'
-    });
+    // A previously rejected request is revived in place (one doc per pair)
+    // instead of creating a duplicate that status checks might read first.
+    let request;
+    if (existing && existing.status === 'rejected') {
+      existing.fromUser = req.user._id;
+      existing.toUser = targetUserId;
+      existing.trip = tripId || null;
+      existing.destination = destination || '';
+      existing.message = message || 'Hi! Let\'s connect and travel India together!';
+      existing.status = 'pending';
+      request = await existing.save();
+    } else {
+      request = await BuddyRequest.create({
+        fromUser: req.user._id,
+        toUser: targetUserId,
+        trip: tripId || null,
+        destination: destination || '',
+        message: message || 'Hi! Let\'s connect and travel India together!'
+      });
+    }
 
     // Create real in-app notification for recipient
     await Notification.create({
-      user: toUserId,
+      user: targetUserId,
       sender: req.user._id,
       type: 'buddy_request',
       title: 'New Travel Buddy Request',
       message: `${req.user.fullName} sent you a travel buddy connect request.`,
-      link: '/buddy-requests'
+      link: '/connections'
     });
 
     res.status(201).json({
@@ -358,12 +389,19 @@ const respondToBuddyRequest = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Status must be "accepted" or "rejected".' });
     }
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid request ID.' });
+    }
     const request = await BuddyRequest.findById(req.params.id);
     if (!request) {
       return res.status(404).json({ success: false, message: 'Request not found.' });
     }
     if (String(request.toUser) !== String(req.user._id)) {
       return res.status(403).json({ success: false, message: 'You can only respond to requests sent to you.' });
+    }
+
+    if (request.status !== 'pending') {
+      return res.status(400).json({ success: false, message: `Request already ${request.status}.` });
     }
 
     request.status = status;
@@ -377,7 +415,7 @@ const respondToBuddyRequest = async (req, res) => {
         type: 'buddy_accepted',
         title: 'Buddy Request Accepted!',
         message: `${req.user.fullName} accepted your travel buddy connect request. You are now connected!`,
-        link: '/buddies'
+        link: '/connections'
       });
     }
 
@@ -422,6 +460,9 @@ const getConnectedBuddies = async (req, res) => {
 const getBuddyStatus = async (req, res) => {
   try {
     const targetUserId = req.params.userId;
+    if (!mongoose.isValidObjectId(targetUserId)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+    }
     if (String(targetUserId) === String(req.user._id)) {
       return res.json({ success: true, status: 'self' });
     }

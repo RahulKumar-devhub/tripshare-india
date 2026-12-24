@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -19,6 +19,7 @@ import ExperienceDetail from './pages/ExperienceDetail';
 import Community from './pages/Community';
 import MyTrips from './pages/MyTrips';
 import AdminDashboard from './pages/AdminDashboard';
+import AITripPlanner from './pages/AITripPlanner';
 
 // Modals
 import AuthModal from './components/Modals/AuthModal';
@@ -28,6 +29,7 @@ import UserProfileModal from './components/Modals/UserProfileModal';
 import EditProfileModal from './components/Modals/EditProfileModal';
 import InviteBuddyModal from './components/Modals/InviteBuddyModal';
 import MultiStepBookingModal from './components/Modals/MultiStepBookingModal';
+import { buddiesAPI } from './services/api';
 
 export default function App() {
   const { 
@@ -55,7 +57,7 @@ export default function App() {
   });
 
   // Other Modal States
-  const [authModal, setAuthModal] = useState({ isOpen: false, mode: 'login' });
+  const [authModal, setAuthModal] = useState({ isOpen: false, mode: 'login', resetToken: '', resetEmail: '' });
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [isCreateTripOpen, setIsCreateTripOpen] = useState(false);
   const [selectedProfileUser, setSelectedProfileUser] = useState(null);
@@ -63,10 +65,47 @@ export default function App() {
   const [selectedInviteBuddy, setSelectedInviteBuddy] = useState(null);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
 
-  // Scroll to top on navigation
+  // Premium motion (GSAP + Lenis) loads as its own lazy chunk so it never
+  // blocks first paint; see src/animations.js. Navigation jumps to the top
+  // instantly (through Lenis when active) and reveals re-scan the new view.
+  const animationsRef = useRef(null);
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    let cancelled = false;
+    import('./animations.js')
+      .then((mod) => {
+        if (cancelled) return;
+        if (!animationsRef.current) animationsRef.current = mod.initAnimations();
+        animationsRef.current.scrollToTop();
+        animationsRef.current.refresh(currentView);
+      })
+      .catch(() => {
+        // Motion is progressive enhancement: never break the page for it.
+        document.documentElement.classList.remove('ts-anim-pending');
+        window.scrollTo(0, 0);
+      });
+    return () => { cancelled = true; };
   }, [currentView]);
+
+  // Password-reset email links land here as
+  // /reset-password?email=...&token=... (also accept ?resetToken=...).
+  // Auto-open the auth modal on the reset form with token/email filled,
+  // then strip the token from the address bar so it is not kept in
+  // browser history or shared by copying the URL. The token itself is
+  // only consumed when the new password is submitted, so the email
+  // link still works if the modal is closed and the link reopened.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const isResetPath = window.location.pathname.includes('reset-password');
+    const resetToken = params.get('resetToken') || (isResetPath ? params.get('token') : null);
+    if (!resetToken) return;
+    setAuthModal({
+      isOpen: true,
+      mode: 'forgot',
+      resetToken,
+      resetEmail: params.get('email') || ''
+    });
+    window.history.replaceState(null, '', '/');
+  }, []);
 
   const handleNavigate = (view, filters = {}) => {
     setViewFilters(filters);
@@ -74,7 +113,7 @@ export default function App() {
   };
 
   const handleOpenAuth = (mode = 'login') => {
-    setAuthModal({ isOpen: true, mode });
+    setAuthModal({ isOpen: true, mode, resetToken: '', resetEmail: '' });
   };
 
   const handleOpenProfile = (targetUser) => {
@@ -118,7 +157,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07090e] text-white flex flex-col selection:bg-saffron-500 selection:text-white">
+    <div className="min-h-screen bg-white text-[#14181F] flex flex-col selection:bg-saffron-500 selection:text-white">
       {/* GLOBAL NAVBAR */}
       <Navbar
         currentView={currentView}
@@ -153,6 +192,7 @@ export default function App() {
             onOpenProfile={handleOpenProfile}
             onOpenBooking={handleOpenBooking}
             onOpenExperienceDetail={handleOpenExperienceDetail}
+            onOpenDestinationDetail={handleOpenDestinationDetail}
           />
         )}
 
@@ -240,8 +280,12 @@ export default function App() {
           />
         )}
 
+        {currentView === 'ai-planner' && (
+          <AITripPlanner onNavigate={handleNavigate} />
+        )}
+
         {currentView === 'admin' && (
-          <AdminDashboard />
+          <AdminDashboard onOpenAuth={handleOpenAuth} />
         )}
       </main>
 
@@ -273,7 +317,9 @@ export default function App() {
         <AuthModal
           isOpen={authModal.isOpen}
           initialMode={authModal.mode}
-          onClose={() => setAuthModal({ isOpen: false, mode: 'login' })}
+          initialResetToken={authModal.resetToken}
+          initialResetEmail={authModal.resetEmail}
+          onClose={() => setAuthModal({ isOpen: false, mode: 'login', resetToken: '', resetEmail: '' })}
         />
       )}
 
@@ -305,11 +351,17 @@ export default function App() {
       {/* USER PROFILE MODAL */}
       {selectedProfileUser && (
         <UserProfileModal
-          user={selectedProfileUser}
-          isOpen={!!selectedProfileUser}
+          userId={selectedProfileUser?._id || selectedProfileUser?.id || selectedProfileUser}
           onClose={() => setSelectedProfileUser(null)}
-          onOpenInviteModal={handleOpenInvite}
-          onOpenAuth={() => handleOpenAuth('login')}
+          onConnect={async (targetUserId) => {
+            if (!isAuthenticated) { handleOpenAuth('login'); return; }
+            try {
+              await buddiesAPI.connect({ toUserId: targetUserId, message: "Hi! Let's connect and travel India together!" });
+              showToast('Buddy request sent!', 'success');
+            } catch (err) {
+              showToast(err?.response?.data?.message || err?.message || 'Could not send buddy request', 'error');
+            }
+          }}
         />
       )}
 

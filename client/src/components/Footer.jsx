@@ -8,7 +8,7 @@ export default function Footer({ setActiveView }) {
   };
 
   return (
-    <footer style={{ background: '#04070d', borderTop: '1px solid var(--border-subtle)', padding: '4.5rem 0 2.5rem 0', marginTop: '5rem' }}>
+    <footer style={{ background: '#F7F8FA', borderTop: '1px solid var(--border-subtle)', padding: '4.5rem 0 2.5rem 0', marginTop: '5rem' }}>
       <div className="container-custom">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '3rem', marginBottom: '3.5rem' }}>
           
@@ -19,15 +19,15 @@ export default function Footer({ setActiveView }) {
                 width: '36px',
                 height: '36px',
                 borderRadius: '10px',
-                background: 'linear-gradient(135deg, #ff7e47 0%, #f25c05 100%)',
+                background: '#FF3355',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
               }}>
                 <Compass color="#ffffff" size={20} />
               </div>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>
-                TripShare <span style={{ color: 'var(--saffron)' }}>India</span>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: '#14181F' }}>
+                Trip<span style={{ color: 'var(--saffron)' }}>share</span> India
               </span>
             </div>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
@@ -41,7 +41,7 @@ export default function Footer({ setActiveView }) {
 
           {/* Subcontinent Trails */}
           <div>
-            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#14181F', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Iconic Routes
             </h4>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -75,7 +75,7 @@ export default function Footer({ setActiveView }) {
 
           {/* Product Links */}
           <div>
-            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#14181F', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Platform
             </h4>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -104,7 +104,7 @@ export default function Footer({ setActiveView }) {
 
           {/* Trust & Safety */}
           <div>
-            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#14181F', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Safety & Standards
             </h4>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1rem' }}>

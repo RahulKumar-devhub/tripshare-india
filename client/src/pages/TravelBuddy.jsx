@@ -7,6 +7,7 @@ import {
 import { buddiesAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import BuddyCard from '../components/BuddyCard';
+import { FALLBACK_BUDDIES, orFallback } from '../data/fallbackData';
 
 export default function TravelBuddy({ 
   onOpenProfile, 
@@ -20,19 +21,18 @@ export default function TravelBuddy({
   const [activeTab, setActiveTab] = useState('matchmaker'); // 'matchmaker', 'all', 'requests'
 
   // Matchmaker form state (7 factors)
+  // Fields map 1:1 onto the server matching engine (POST /buddies/match):
+  // destination, budgetLevel (Budget|Moderate|Comfort), travelStyle, interests.
   const [matchCriteria, setMatchCriteria] = useState({
-    pace: 'Early Bird',
-    budgetTier: 'Budget Backpacking',
+    destination: '',
+    budgetLevel: 'Budget',
     activity: 'High Altitude Trekking',
-    socialStyle: 'Social Explorer',
-    spontaneity: 'Balanced',
-    dietary: 'Flexible',
-    destination: ''
+    travelStyle: 'Backpacker'
   });
 
   // Results & lists
-  const [matchedBuddies, setMatchedBuddies] = useState([]);
-  const [allBuddies, setAllBuddies] = useState([]);
+  const [matchedBuddies, setMatchedBuddies] = useState(FALLBACK_BUDDIES);
+  const [allBuddies, setAllBuddies] = useState(FALLBACK_BUDDIES);
   const [requests, setRequests] = useState({ received: [], sent: [] });
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
@@ -45,17 +45,29 @@ export default function TravelBuddy({
     } else if (activeTab === 'requests' && isAuthenticated) {
       fetchRequests();
     }
+    if (isAuthenticated && activeTab !== 'requests') fetchRequests();
   }, [activeTab, isAuthenticated]);
+
+  const ACTIVITY_INTERESTS = {
+    'High Altitude Trekking': ['Trekking', 'Mountains'],
+    'Road Trip': ['Road Trips'],
+    'Beach & Chill': ['Beaches'],
+    'Spiritual & Heritage': ['Spiritual', 'Culture', 'Heritage'],
+    'Wildlife Safari': ['Wildlife']
+  };
 
   const runMatchmaker = async () => {
     setLoading(true);
     try {
-      const res = await buddiesAPI.match(matchCriteria);
-      if (res && res.buddies) {
-        setMatchedBuddies(res.buddies);
-      }
+      const res = await buddiesAPI.match({
+        destination: matchCriteria.destination.trim(),
+        budgetLevel: matchCriteria.budgetLevel,
+        travelStyle: matchCriteria.travelStyle,
+        interests: ACTIVITY_INTERESTS[matchCriteria.activity] || []
+      });
+      setMatchedBuddies(orFallback(res?.buddies, FALLBACK_BUDDIES));
     } catch (err) {
-      console.error('Failed to run matchmaker:', err);
+      setMatchedBuddies(FALLBACK_BUDDIES);
     } finally {
       setLoading(false);
     }
@@ -65,11 +77,9 @@ export default function TravelBuddy({
     setLoading(true);
     try {
       const res = await buddiesAPI.getAll();
-      if (res && res.buddies) {
-        setAllBuddies(res.buddies);
-      }
+      setAllBuddies(orFallback(res?.buddies, FALLBACK_BUDDIES));
     } catch (err) {
-      console.error('Failed to load buddies:', err);
+      setAllBuddies(FALLBACK_BUDDIES);
     } finally {
       setLoading(false);
     }
@@ -92,12 +102,43 @@ export default function TravelBuddy({
     }
   };
 
+  const refreshLists = () => {
+    if (activeTab === 'all') fetchAllBuddies();
+    else runMatchmaker();
+    if (isAuthenticated) fetchRequests();
+  };
+
+  // BuddyCard passes the target user's id.
+  const handleConnect = async (targetUserId) => {
+    if (!isAuthenticated) {
+      onOpenAuth();
+      return;
+    }
+    if (!targetUserId || String(targetUserId).startsWith('sample-')) {
+      showToast('This is a sample profile — log in with the live server running to connect with real travellers.', 'info');
+      return;
+    }
+    try {
+      await buddiesAPI.connect({
+        toUserId: targetUserId,
+        destination: matchCriteria.destination.trim(),
+        message: matchCriteria.destination.trim()
+          ? `Hi! I am planning a trip to ${matchCriteria.destination.trim()} — want to travel together?`
+          : 'Hi! Let\'s connect and travel India together!'
+      });
+      showToast('Buddy request sent! Chat opens once they accept.', 'success');
+      refreshLists();
+    } catch (err) {
+      showToast(err.message || 'Failed to send buddy request', 'error');
+    }
+  };
+
   const handleAcceptRequest = async (requestId) => {
     setActionLoading(requestId);
     try {
       await buddiesAPI.respondRequest(requestId, 'accepted');
-      showToast('Buddy request accepted! You are now co-travel companions.', 'success');
-      fetchRequests();
+      showToast('Buddy request accepted! You are now co-travel companions — find them in Connections to chat.', 'success');
+      refreshLists();
     } catch (err) {
       showToast(err.message || 'Failed to accept request', 'error');
     } finally {
@@ -110,7 +151,7 @@ export default function TravelBuddy({
     try {
       await buddiesAPI.respondRequest(requestId, 'rejected');
       showToast('Buddy request declined.', 'info');
-      fetchRequests();
+      refreshLists();
     } catch (err) {
       showToast(err.message || 'Failed to decline request', 'error');
     } finally {
@@ -177,9 +218,9 @@ export default function TravelBuddy({
             >
               <Send className="w-4 h-4" />
               <span>My Connect Requests</span>
-              {requests.received.length > 0 && (
+              {requests.received.filter((r) => r.status === 'pending').length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-saffron-500 text-[10px] font-bold text-white">
-                  {requests.received.length}
+                  {requests.received.filter((r) => r.status === 'pending').length}
                 </span>
               )}
             </button>
@@ -190,7 +231,7 @@ export default function TravelBuddy({
         {activeTab === 'matchmaker' && (
           <div>
             {/* Criteria Selector Card */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-b from-[#111728] to-[#0c101a] border border-white/10 shadow-2xl mb-12">
+            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-b from-[#FFF1F4] to-white border border-white/10 shadow-2xl mb-12">
               <div className="flex items-center justify-between pb-6 mb-6 border-b border-white/10">
                 <div>
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -211,20 +252,19 @@ export default function TravelBuddy({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {/* 1. Daily Rhythm */}
+                {/* 1. Destination search */}
                 <div>
                   <label className="block text-xs font-semibold text-neutral-300 mb-2">
-                    1. Daily Rhythm & Wake Time
+                    1. Where are you heading?
                   </label>
-                  <select
-                    value={matchCriteria.pace}
-                    onChange={(e) => setMatchCriteria({ ...matchCriteria, pace: e.target.value })}
-                    className="w-full p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs text-white focus:border-saffron-500/60 focus:outline-none cursor-pointer"
-                  >
-                    <option value="Early Bird" className="bg-[#121826]">Early Bird (Sunrise Chasers / 5 AM)</option>
-                    <option value="Night Owl" className="bg-[#121826]">Night Owl (Stargazing / Late Nights)</option>
-                    <option value="Flexible" className="bg-[#121826]">Easygoing / Flexible</option>
-                  </select>
+                  <input
+                    type="text"
+                    value={matchCriteria.destination}
+                    onChange={(e) => setMatchCriteria({ ...matchCriteria, destination: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') runMatchmaker(); }}
+                    placeholder="e.g. Meghalaya, Goa, Spiti Valley"
+                    className="w-full p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs text-white placeholder:text-neutral-500 focus:border-saffron-500/60 focus:outline-none"
+                  />
                 </div>
 
                 {/* 2. Budget Tier */}
@@ -233,13 +273,13 @@ export default function TravelBuddy({
                     2. Budget Philosophy
                   </label>
                   <select
-                    value={matchCriteria.budgetTier}
-                    onChange={(e) => setMatchCriteria({ ...matchCriteria, budgetTier: e.target.value })}
+                    value={matchCriteria.budgetLevel}
+                    onChange={(e) => setMatchCriteria({ ...matchCriteria, budgetLevel: e.target.value })}
                     className="w-full p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs text-white focus:border-saffron-500/60 focus:outline-none cursor-pointer"
                   >
-                    <option value="Budget Backpacking" className="bg-[#121826]">Backpacker (Dorms & Dhabas &lt; ₹15k)</option>
-                    <option value="Mid-Range Explorer" className="bg-[#121826]">Mid-Range (Homestays & Cabs ₹15k-40k)</option>
-                    <option value="Luxury Comfort" className="bg-[#121826]">Comfort & Heritage Resorts (₹40k+)</option>
+                    <option value="Budget" className="bg-[#121826]">Backpacker (Dorms & Dhabas &lt; ₹15k)</option>
+                    <option value="Moderate" className="bg-[#121826]">Mid-Range (Homestays & Cabs ₹15k-40k)</option>
+                    <option value="Comfort" className="bg-[#121826]">Comfort & Heritage Resorts (₹40k+)</option>
                   </select>
                 </div>
 
@@ -261,19 +301,23 @@ export default function TravelBuddy({
                   </select>
                 </div>
 
-                {/* 4. Social Bandwidth */}
+                {/* 4. Travel Style */}
                 <div>
                   <label className="block text-xs font-semibold text-neutral-300 mb-2">
-                    4. Social Energy
+                    4. Travel Style
                   </label>
                   <select
-                    value={matchCriteria.socialStyle}
-                    onChange={(e) => setMatchCriteria({ ...matchCriteria, socialStyle: e.target.value })}
+                    value={matchCriteria.travelStyle}
+                    onChange={(e) => setMatchCriteria({ ...matchCriteria, travelStyle: e.target.value })}
                     className="w-full p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs text-white focus:border-saffron-500/60 focus:outline-none cursor-pointer"
                   >
-                    <option value="Social Explorer" className="bg-[#121826]">Social Explorer (Loves meeting folks)</option>
-                    <option value="Quiet Companion" className="bg-[#121826]">Quiet & Reflective (Deep peaceful vibe)</option>
-                    <option value="Party & Nightlife" className="bg-[#121826]">Party & Live Music Scene</option>
+                    <option value="Backpacker" className="bg-[#121826]">Backpacker</option>
+                    <option value="Adventure" className="bg-[#121826]">Adventure</option>
+                    <option value="Roadtripper" className="bg-[#121826]">Roadtripper</option>
+                    <option value="Solo Explorer" className="bg-[#121826]">Solo Explorer</option>
+                    <option value="Cultural" className="bg-[#121826]">Cultural</option>
+                    <option value="Weekend Escaper" className="bg-[#121826]">Weekend Escaper</option>
+                    <option value="Luxury" className="bg-[#121826]">Luxury</option>
                   </select>
                 </div>
               </div>
@@ -308,10 +352,11 @@ export default function TravelBuddy({
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {matchedBuddies.map((buddy) => (
                   <BuddyCard
-                    key={buddy._id}
+                    key={buddy.user?._id || buddy._id}
                     buddy={buddy}
-                    onOpenProfile={() => onOpenProfile(buddy)}
-                    onConnect={() => onOpenConnectModal ? onOpenConnectModal(buddy) : onOpenProfile(buddy)}
+                    onOpenProfile={() => onOpenProfile(buddy.user || buddy)}
+                    onConnect={handleConnect}
+                    onAcceptRequest={handleAcceptRequest}
                   />
                 ))}
               </div>
@@ -341,10 +386,11 @@ export default function TravelBuddy({
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {allBuddies.map((buddy) => (
                   <BuddyCard
-                    key={buddy._id}
+                    key={buddy.user?._id || buddy._id}
                     buddy={buddy}
-                    onOpenProfile={() => onOpenProfile(buddy)}
-                    onConnect={() => onOpenConnectModal ? onOpenConnectModal(buddy) : onOpenProfile(buddy)}
+                    onOpenProfile={() => onOpenProfile(buddy.user || buddy)}
+                    onConnect={handleConnect}
+                    onAcceptRequest={handleAcceptRequest}
                   />
                 ))}
               </div>
@@ -360,34 +406,34 @@ export default function TravelBuddy({
               <h3 className="text-lg font-bold text-white mb-4 flex items-center justify-between">
                 <span>Received Connect Requests</span>
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-saffron-500/20 text-saffron-300 font-mono">
-                  {requests.received.length}
+                  {requests.received.filter((r) => r.status === 'pending').length}
                 </span>
               </h3>
 
-              {requests.received.length === 0 ? (
+              {requests.received.filter((r) => r.status === 'pending').length === 0 ? (
                 <div className="text-center py-12 border border-white/5 rounded-2xl bg-white/5">
                   <UserPlus className="w-10 h-10 text-neutral-500 mx-auto mb-2" />
                   <p className="text-neutral-400 text-xs">No pending requests received.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {requests.received.map((req) => (
+                  {requests.received.filter((r) => r.status === 'pending').map((req) => (
                     <div
                       key={req._id}
                       className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-4"
                     >
                       <div 
-                        onClick={() => onOpenProfile(req.sender)}
+                        onClick={() => onOpenProfile(req.fromUser)}
                         className="flex items-center gap-3 cursor-pointer"
                       >
                         <img
-                          src={req.sender?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
-                          alt={req.sender?.name}
+                          src={req.fromUser?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
+                          alt={req.fromUser?.fullName}
                           className="w-11 h-11 rounded-full object-cover border border-white/10"
                         />
                         <div>
                           <h4 className="text-sm font-bold text-white hover:text-saffron-400 transition-colors">
-                            {req.sender?.name}
+                            {req.fromUser?.fullName}
                           </h4>
                           <p className="text-xs text-neutral-400 line-clamp-1">
                             {req.message || 'Wants to connect as a travel buddy!'}
@@ -441,17 +487,17 @@ export default function TravelBuddy({
                       className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-4"
                     >
                       <div 
-                        onClick={() => onOpenProfile(req.recipient)}
+                        onClick={() => onOpenProfile(req.toUser)}
                         className="flex items-center gap-3 cursor-pointer"
                       >
                         <img
-                          src={req.recipient?.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d'}
-                          alt={req.recipient?.name}
+                          src={req.toUser?.profileImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d'}
+                          alt={req.toUser?.fullName}
                           className="w-11 h-11 rounded-full object-cover border border-white/10"
                         />
                         <div>
                           <h4 className="text-sm font-bold text-white hover:text-saffron-400 transition-colors">
-                            {req.recipient?.name}
+                            {req.toUser?.fullName}
                           </h4>
                           <span className={`text-[11px] px-2 py-0.5 rounded font-mono ${
                             req.status === 'accepted'
@@ -467,7 +513,7 @@ export default function TravelBuddy({
 
                       {req.status === 'accepted' && (
                         <button
-                          onClick={() => onOpenInviteModal(req.recipient)}
+                          onClick={() => onOpenInviteModal(req.toUser)}
                           className="px-3 py-1.5 rounded-xl bg-saffron-500 text-white text-xs font-semibold hover:bg-saffron-600 transition-colors"
                         >
                           Invite to Trip
