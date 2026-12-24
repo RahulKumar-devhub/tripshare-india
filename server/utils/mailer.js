@@ -62,11 +62,15 @@ function getTransporter() {
 }
 
 function appUrl() {
+  const firstCorsOrigin = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .find((o) => o && !/localhost|127\.0\.0\.1/.test(o));
   const raw =
     process.env.APP_URL ||
     (process.env.CLIENT_ORIGIN && process.env.CLIENT_ORIGIN !== '*'
       ? process.env.CLIENT_ORIGIN
-      : 'http://localhost:5173');
+      : firstCorsOrigin || 'http://localhost:5173');
   return raw.replace(/\/+$/, '');
 }
 

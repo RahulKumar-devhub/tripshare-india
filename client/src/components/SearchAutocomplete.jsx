@@ -168,7 +168,7 @@ export default function SearchAutocomplete({
                   className="flex items-center justify-between p-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={exp.image}
                       alt={exp.title}
                       className="w-10 h-10 rounded-lg object-cover border border-white/10"
@@ -201,7 +201,7 @@ export default function SearchAutocomplete({
                   className="flex items-center justify-between p-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={stay.heroImage}
                       alt={stay.name}
                       className="w-10 h-10 rounded-lg object-cover border border-white/10"
@@ -234,7 +234,7 @@ export default function SearchAutocomplete({
                   className="flex items-center justify-between p-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={buddy.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
                       alt={buddy.fullName}
                       className="w-10 h-10 rounded-full object-cover border border-white/10"

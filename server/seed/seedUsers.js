@@ -1,4 +1,4 @@
-﻿const bcrypt = require('bcryptjs');
+const bcrypt = require('bcryptjs');
 
 const {
   generateStrongPassword,
@@ -179,7 +179,7 @@ async function getUsers() {
   // accounts exist for content but cannot be logged into.
   const credentialLines = [
     `ADMIN_EMAIL=${admin.email}`,
-    admin.generated
+    admin.generated || admin.reused
       ? `ADMIN_PASSWORD=${admin.password}`
       : 'ADMIN_PASSWORD=(from ADMIN_PASSWORD env var, not written here)',
     '',

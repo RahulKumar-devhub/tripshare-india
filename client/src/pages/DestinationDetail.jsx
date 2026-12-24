@@ -9,7 +9,7 @@ import {
   savedAPI, formatMoney 
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { findDestination, normalizeDestination } from '../data/destinationUtils';
+import { findDestination, normalizeDestination, formatBudgetRange, formatRating } from '../data/destinationUtils';
 import { FALLBACK_STAYS, FALLBACK_EXPERIENCES, FALLBACK_BUDDIES, orFallback } from '../data/fallbackData';
 import { ExternalTransportBooking } from '../components/Modals/MultiStepBookingModal';
 
@@ -133,7 +133,7 @@ export default function DestinationDetail({
           </h1>
           <p className="text-sm sm:text-base text-white/80 max-w-2xl flex items-center gap-2">
             <MapPin className="w-4 h-4 text-saffron-400" />
-            <span>{destination.state}, India{destination.tagLine ? ` • ${destination.tagLine}` : ''} • Best: {destination.bestSeason} • Avg {formatMoney(destination.averageBudgetPerDay)}/day</span>
+            <span>{destination.state}, India{destination.tagLine ? ` • ${destination.tagLine}` : ''} • Best: {destination.bestSeason} • Est. budget {formatBudgetRange(destination.averageBudgetPerDay)}</span>
           </p>
         </div>
       </div>
@@ -171,7 +171,7 @@ export default function DestinationDetail({
               <span className="text-xs font-bold uppercase tracking-wider text-azure-400 flex items-center gap-1.5">
                 <CloudSun className="w-4 h-4" /> Typical Climate
               </span>
-              <span className="text-xs font-semibold text-emerald-400">★ {Number(destination.rating || 4.7).toFixed(1)} rated</span>
+              <span className="text-xs font-semibold text-emerald-400">★ {formatRating(destination.rating)} est. rating</span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -232,7 +232,7 @@ export default function DestinationDetail({
                   className="bg-[#0c111d] border border-white/10 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between"
                 >
                   <div className="relative h-40 overflow-hidden">
-                    <img src={stay.heroImage} alt={stay.name} className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={stay.heroImage} alt={stay.name} className="w-full h-full object-cover" />
                     <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white border border-white/10">
                       {stay.propertyType}
                     </span>
@@ -283,7 +283,7 @@ export default function DestinationDetail({
                   className="bg-[#0c111d] border border-white/10 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between"
                 >
                   <div className="relative h-40 overflow-hidden">
-                    <img src={exp.image} alt={exp.title} className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={exp.image} alt={exp.title} className="w-full h-full object-cover" />
                     <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white border border-white/10">
                       {exp.category}
                     </span>
@@ -321,7 +321,7 @@ export default function DestinationDetail({
                   className="p-4 bg-[#0c111d] border border-white/10 rounded-2xl shadow-xl flex items-center justify-between"
                 >
                   <div className="flex items-center gap-3">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={buddy.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
                       alt={buddy.fullName}
                       className="w-11 h-11 rounded-full object-cover border border-white/10"

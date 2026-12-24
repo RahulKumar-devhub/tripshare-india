@@ -88,7 +88,7 @@ export default function BuddyCard({
             }}
           >
             {user.profileImage ? (
-              <img src={imageUrl(user.profileImage)} alt={user.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img loading="lazy" decoding="async" src={imageUrl(user.profileImage)} alt={user.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               initials(user.fullName)
             )}

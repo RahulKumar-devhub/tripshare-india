@@ -9,10 +9,11 @@ const {
 } = require('../controllers/bookingController');
 const protect = require('../middleware/authMiddleware');
 const isAdmin = require('../middleware/adminMiddleware');
+const { validateBookingCreate } = require('../middleware/validate');
 
 router.use(protect);
 
-router.post('/', createBooking);
+router.post('/', validateBookingCreate, createBooking);
 router.get('/my', getMyBookings);
 router.get('/detail/:id', getBookingById);
 router.put('/:id/cancel', cancelBooking);

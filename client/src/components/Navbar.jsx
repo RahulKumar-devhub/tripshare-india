@@ -22,7 +22,7 @@ import {
   Shield
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { initials } from '../services/api';
+import { initials, isDemoMode, DEMO_MODE_EVENT } from '../services/api';
 
 export default function Navbar({
   currentView = 'home',
@@ -33,7 +33,8 @@ export default function Navbar({
   onOpenEditProfile,
   onOpenAuth
 }) {
-  const { user, logout, openAuth, unreadNotifsCount } = useAuth();
+  const { user, logout, openAuth, unreadNotifsCount, unreadMessagesCount } = useAuth();
+  const [demoMode, setDemoMode] = useState(isDemoMode());
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -46,6 +47,15 @@ export default function Navbar({
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // "Demo mode" badge: shown while no backend is configured/reachable and
+  // the app is rendering bundled sample data (see services/api.js).
+  useEffect(() => {
+    const onDemoChange = (e) => setDemoMode(Boolean(e.detail?.demoMode));
+    window.addEventListener(DEMO_MODE_EVENT, onDemoChange);
+    setDemoMode(isDemoMode());
+    return () => window.removeEventListener(DEMO_MODE_EVENT, onDemoChange);
   }, []);
 
   const navItems = [
@@ -115,6 +125,11 @@ export default function Navbar({
                     {item.badge}
                   </span>
                 )}
+                {item.id === 'connections' && unreadMessagesCount > 0 && (
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#FF3355] text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadMessagesCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -122,6 +137,15 @@ export default function Navbar({
 
         {/* Right Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          {demoMode && (
+            <span
+              title="No backend connected — showing sample data. Set VITE_API_URL to go live."
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-bold uppercase tracking-wide whitespace-nowrap"
+            >
+              Demo mode
+            </span>
+          )}
+
           {/* Plan Trip CTA */}
           <button
             onClick={onOpenCreateTrip}
@@ -156,7 +180,7 @@ export default function Navbar({
                 >
                   <div className="w-7 h-7 rounded-lg bg-saffron-500 text-white flex items-center justify-center text-xs font-bold overflow-hidden">
                     {user.profileImage ? (
-                      <img src={user.profileImage} alt={user.fullName} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={user.profileImage} alt={user.fullName} className="w-full h-full object-cover" />
                     ) : (
                       initials(user.fullName)
                     )}
@@ -256,6 +280,11 @@ export default function Navbar({
       {/* Mobile Drawer Navigation */}
       {mobileMenuOpen && (
         <div className="xl:hidden bg-white border-b border-[#E8ECF2] p-4 space-y-1.5 animate-in fade-in slide-in-from-top-4 max-h-[80vh] overflow-y-auto">
+          {demoMode && (
+            <div className="px-3 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-bold">
+              Demo mode — sample data, backend not connected
+            </div>
+          )}
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
@@ -271,7 +300,11 @@ export default function Navbar({
                   <Icon className="w-4 h-4" />
                   <span>{item.label}</span>
                 </div>
-                {item.badge && (
+                {item.id === 'connections' && unreadMessagesCount > 0 ? (
+                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#FF3355] text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadMessagesCount}
+                  </span>
+                ) : item.badge && (
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/20 text-white font-bold">
                     {item.badge}
                   </span>

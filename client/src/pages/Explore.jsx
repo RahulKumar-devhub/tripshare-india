@@ -9,7 +9,7 @@ import { tripsAPI, experiencesAPI, savedAPI, formatMoney, formatDate } from '../
 import TripCard from '../components/TripCard';
 import DestinationSearchInput from '../components/DestinationSearchInput';
 import { FALLBACK_EXPERIENCES, FALLBACK_TRIPS } from '../data/fallbackData';
-import { searchAllDestinations } from '../data/destinationUtils';
+import { searchAllDestinations, formatRating } from '../data/destinationUtils';
 import { useAuth } from '../context/AuthContext';
 
 const EXPERIENCE_CATEGORIES = [
@@ -283,7 +283,7 @@ export default function Explore({
                   <span className="absolute inset-0 bg-gradient-to-t from-black/75 to-transparent" />
                   <span className="absolute bottom-3 left-3 right-3">
                     <span className="block font-bold text-white">{d.name}</span>
-                    <span className="block text-xs text-white/85">{d.state} • ★ {Number(d.rating).toFixed(1)}</span>
+                    <span className="block text-xs text-white/85">{d.state} • ★ {formatRating(d.rating)} est.</span>
                   </span>
                 </button>
               ))}
@@ -327,7 +327,7 @@ export default function Explore({
                     }`}
                   >
                     <div className={`relative ${viewMode === 'list' ? 'sm:w-72 h-56 sm:h-auto' : 'h-52'} overflow-hidden`}>
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={exp.image}
                         alt={exp.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -352,7 +352,7 @@ export default function Explore({
                           </span>
                           <div className="flex items-center gap-1 text-amber-400 font-bold">
                             <Star className="w-3 h-3 fill-amber-400" />
-                            <span>{exp.rating}</span>
+                            <span>{formatRating(exp.rating)} est.</span>
                             <span className="text-white/40 font-normal">({exp.reviewCount || 24})</span>
                           </div>
                         </div>

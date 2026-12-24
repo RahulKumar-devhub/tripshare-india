@@ -16,17 +16,26 @@ GitHub repo
 Optional split: Vercel/Netlify hosts client/, proxying /api to Render.
 ```
 
-The single-service Render deploy is recommended: `server/server.js`
-already serves `client/dist` with an SPA fallback, and the client
-calls the relative path `/api`, so everything works same-origin with
-no CORS juggling. The Vercel/Netlify configs exist only if you want
-the frontend on a CDN separately (Section 6).
+The single-service Render deploy is recommended: the Express app
+(`server/app.js`, started by `server/server.js`) serves `client/dist`
+with an SPA fallback, and the client calls the relative path `/api`,
+so everything works same-origin. Cross-origin API access is restricted
+by the `CORS_ORIGINS` allowlist (Section 5) — there is no wildcard.
+The Vercel/Netlify configs exist only if you want the frontend on a
+CDN separately (Section 6).
+
+**Honest split of work:** everything in code/config below is already
+in the repo. Creating the GitHub, MongoDB Atlas, Render and (optionally)
+Razorpay/SMTP/AI accounts, and pasting their keys into Render, can only
+be done by you (Rahul) — nobody else can create accounts or complete
+KYC in your name.
 
 **Already in the repo (done for you):**
 
 | File | Purpose |
 |---|---|
-| `render.yaml` | Render Blueprint: build/start commands, `/api/health` health check, all env vars as placeholders (`sync: false` = you fill them in the dashboard; no secrets in git) |
+| `render.yaml` | Render Blueprint: web service with `rootDir: server`, build/start commands, `/api/health` health check, all env vars (`sync: false` = you fill them in the dashboard; no secrets in git) |
+| `server/test/` | Backend tests (`cd server && npm test`): auth, buddy flow, booking amount, Razorpay signature/webhook, admin authz, helmet/CORS/rate-limit, admin-password rules. Uses an in-memory MongoDB — no real DB/keys needed |
 | `client/vercel.json` | Optional Vercel frontend: `/api` + `/uploads` proxy rewrites, SPA fallback |
 | `client/netlify.toml` | Optional Netlify frontend: same proxies + SPA fallback |
 | `server/.env.example` | Every server env var, documented |
@@ -88,7 +97,9 @@ account/login is yours — this step cannot be done for you.
 
 1. Create a Render account: https://render.com (sign in with GitHub).
 2. **New → Blueprint** → select the `tripshare-india` repo. Render
-   reads `render.yaml` and proposes the `tripshare-india` web service.
+   reads `render.yaml` and proposes the `tripshare-india` web service
+   (`rootDir: server`; its build command compiles `../client` first,
+   then installs server deps, and `npm start` runs the API + client).
 3. When prompted, fill in every env var (Section 5 table). Minimum
    to boot: `MONGO_URI`, `JWT_SECRET`, `ADMIN_EMAIL`,
    `ADMIN_PASSWORD`, `APP_URL` (set after you see the service URL —
@@ -98,8 +109,9 @@ account/login is yours — this step cannot be done for you.
    - `https://<your-service>.onrender.com/api/health` → JSON success.
    - `https://<your-service>.onrender.com/` → the TripShare home page.
 6. Set `APP_URL=https://<your-service>.onrender.com` in
-   **Environment** settings if you didn't already, then redeploy
-   (password-reset emails build their link from `APP_URL`).
+   **Environment** settings if you didn't already, and append that
+   same origin to `CORS_ORIGINS`, then redeploy (password-reset
+   emails build their link from `APP_URL`).
 
 Notes:
 
@@ -144,9 +156,13 @@ npm run create-admin
 ```
 
 In production `ADMIN_PASSWORD` **must** be set — there is no default
-or hardcoded admin password. (Locally only, a blank password makes
-the seed generate a random one into the gitignored
-`server/.admin-credentials.local.txt`.) Demo seed users get random
+or hardcoded admin password. The password you set is **fixed**:
+re-running seed/create-admin keeps exactly that password, nothing is
+regenerated; to rotate it, change `ADMIN_PASSWORD` and re-run
+`npm run create-admin`. (Locally only, if it is blank, the password
+previously saved in the gitignored
+`server/.admin-credentials.local.txt` is reused with a warning, and
+only generated once if none exists yet.) Demo seed users get random
 discarded passwords in production, so demo accounts cannot be
 logged into.
 
@@ -167,13 +183,14 @@ in `server/.env` (copy `server/.env.example`).
 | `JWT_EXPIRES_IN` | No | `7d` (default in blueprint) |
 | `ADMIN_NAME` | For seed | Your name / `Admin User` |
 | `ADMIN_EMAIL` | For seed | Email you will log in as admin with |
-| `ADMIN_PASSWORD` | **Yes, in prod** | Strong password, 12+ characters, unique to this app |
+| `ADMIN_PASSWORD` | **Yes, in prod** | Strong password, 12+ characters, unique to this app. Fixed across seed/create-admin runs; change it + re-run create-admin to rotate |
 | `ADMIN_PHONE` | For seed | 10-digit phone |
 | `ADMIN_CITY` | For seed | e.g. `Chandigarh` |
-| `CLIENT_ORIGIN` | Yes | `*` for the one-service deploy; exact frontend origin (e.g. `https://tripshare-india.vercel.app`) for split deploy. **This is the CORS variable the code reads — there is no `CLIENT_URL` in the codebase** |
+| `CORS_ORIGINS` | Yes | Comma-separated **exact** origins allowed cross-origin, e.g. `https://<your-service>.onrender.com,https://rahulkumar-devhub.github.io`. No wildcard exists (old `CLIENT_ORIGIN=*` is ignored). Blank = defaults: localhost (any port) + `https://rahulkumar-devhub.github.io`. Same-origin use works regardless |
+| `TRUST_PROXY` | Yes on Render | `1` (blueprint sets it) so rate limiting sees the real client IP behind Render's proxy |
 | `APP_URL` | Yes | Public site URL for password-reset links, e.g. `https://tripshare-india.onrender.com` (or the Vercel/Netlify URL in split deploy) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | For reset emails | See Section 7. Blank = reset emails disabled (warning logged, token never exposed) |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | For real payments | See Section 8. Both blank = demo payment mode |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | For real payments | See Section 8. Both keys blank = clearly-labelled demo payment mode (never `paid`) |
 | `OPENAI_API_KEY` (+ optional `OPENAI_MODEL`) | Optional | Live GPT itineraries; blank = offline planner |
 | `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) | Optional | Used only if no OpenAI key; blank = offline planner |
 
@@ -195,7 +212,7 @@ and replace `tripshare-india.onrender.com` with your real Render URL.
 
 Then on Render set:
 
-- `CLIENT_ORIGIN=https://<your-frontend-domain>` (exact origin, no trailing slash)
+- `CORS_ORIGINS=https://<your-frontend-domain>,https://rahulkumar-devhub.github.io` (exact origins, comma-separated, no trailing slashes)
 - `APP_URL=https://<your-frontend-domain>`
 
 and redeploy the backend.
@@ -245,8 +262,11 @@ this up before sharing the site.
   RAZORPAY_KEY_ID=rzp_test_...
   RAZORPAY_KEY_SECRET=<secret from dashboard>
   ```
-  Redeploy, pay a test booking with Razorpay's test card/UPI, and
-  confirm the booking flips to paid. Only then swap in live keys
+  Redeploy, pay a test booking with Razorpay's test card
+  `4111 1111 1111 1111` (any future expiry, any CVV) or test UPI
+  `success@razorpay`, confirm the booking flips to paid/confirmed
+  (only after server-side signature verification), and test an admin
+  refund. Only then swap in live keys
   (`rzp_live_...`). The key secret must only ever live in Render
   env / local `.env` — never in git, never in the frontend (the API
   exposes only the public key id via `GET /api/payments/config`).
@@ -287,9 +307,29 @@ this up before sharing the site.
 - [ ] AI Planner returns a plan (offline note shown if no AI key)
 - [ ] No `.env`, credentials file, or real secret in the GitHub repo
       (check the repo file list on github.com)
-- [ ] `APP_URL` / `CLIENT_ORIGIN` match the final public URL(s)
+- [ ] `APP_URL` / `CORS_ORIGINS` match the final public URL(s)
 
-## 11. Known production limitations (honest list)
+## 11. Backend security already in the code
+
+- **Helmet** security headers on every response (CSP intentionally
+  off until the client is audited for inline styles/external assets —
+  a wrong CSP would blank the site).
+- **Rate limiting:** 300 requests/15 min/IP on `/api/*`, stricter
+  30/15 min/IP on `/api/auth/*` (login/signup/reset); the signed
+  Razorpay webhook is exempt. Tune via `RATE_LIMIT_MAX` /
+  `AUTH_RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS`.
+- **CORS allowlist** via `CORS_ORIGINS` (above); no wildcard.
+- **Input validation** on signup/login/forgot/reset, booking create
+  and payment create-order/verify/demo-confirm: wrong types (including
+  NoSQL-injection-shaped objects like `{"email": {"$gt": ""}}`) get a
+  clean 400 instead of reaching the database.
+- **Payments never fake success:** a booking becomes paid/confirmed
+  only after Razorpay signature (checkout) or webhook HMAC
+  verification; demo mode is labelled and never marks anything paid.
+- **Tests:** `cd server && npm test` (in-memory MongoDB, no real
+  keys). Run them after any backend change, before deploying.
+
+## 12. Known production limitations (honest list)
 
 - Render free tier: cold starts after sleep; ephemeral uploads.
 - JWT is stored in browser `localStorage` (standard for this app;

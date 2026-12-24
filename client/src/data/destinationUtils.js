@@ -2,6 +2,9 @@
 // (destinationsData.js, built in parallel) and from the API into one shape
 // the UI can render regardless of either source's exact field names.
 import { DESTINATIONS, searchDestinations, DESTINATION_CATEGORIES, REGIONS } from './destinationsData.js';
+import { clampRating, formatRating } from '../services/api.js';
+
+export { clampRating, formatRating };
 
 export { DESTINATION_CATEGORIES, REGIONS };
 
@@ -34,6 +37,23 @@ export const slugify = (s = '') =>
 
 const asArray = (v) => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
 
+// Budgets/ratings in the catalogue are editorial estimates, not live prices
+// or measured review scores — the UI labels them "Est. budget" / "est." and
+// shows budgets as a range. Catalogue audit (123 entries): budgets
+// ₹1,400–6,000/day (islands highest: Lakshadweep 6,000, Havelock 4,500),
+// ratings 4.0-4.8 — no wild outliers; clamps below guard API-supplied values.
+const round100 = (n) => Math.max(100, Math.round(n / 100) * 100);
+export function budgetRange(perDay) {
+  const base = Number(perDay) > 0 ? Number(perDay) : 2500;
+  return { low: round100(base * 0.8), high: round100(base * 1.2) };
+}
+// e.g. "₹1,800–₹2,600/day"
+export function formatBudgetRange(perDay) {
+  const { low, high } = budgetRange(perDay);
+  const fmt = (n) => `₹${n.toLocaleString('en-IN')}`;
+  return low === high ? `${fmt(low)}/day` : `${fmt(low)}–${fmt(high)}/day`;
+}
+
 export function normalizeDestination(d = {}) {
   const name = d.name || d.title || d.city || 'Destination';
   const categories = asArray(d.categories || d.category || d.type);
@@ -52,11 +72,14 @@ export function normalizeDestination(d = {}) {
     heroImage: image,
     description: d.description || d.about || d.summary || `Explore ${name} with verified travel buddies, group trips and handpicked stays.`,
     tagLine: d.tagLine || d.tagline || d.subtitle || '',
-    rating: Number(d.rating || d.averageRating || 4.7),
+    rating: clampRating(d.rating || d.averageRating || 4.7),
     bestSeason: d.bestSeason || d.bestTimeToVisit || d.bestTime || 'Oct – Mar',
     bestTimeToVisit: d.bestTimeToVisit || d.bestSeason || d.bestTime || 'Oct – Mar',
     idealDuration: d.idealDuration || d.duration || '3–5 Days',
-    averageBudgetPerDay: Number(d.averageBudgetPerDay || d.budgetPerDay || d.avgBudgetPerDay || d.averageBudget || 2500),
+    averageBudgetPerDay: (() => {
+      const n = Number(d.averageBudgetPerDay || d.budgetPerDay || d.avgBudgetPerDay || d.averageBudget || 2500);
+      return Number.isFinite(n) && n > 0 ? Math.min(20000, Math.max(300, n)) : 2500;
+    })(),
     topAttractions: highlights,
     highlights,
     travelTips: asArray(d.travelTips || d.tips),

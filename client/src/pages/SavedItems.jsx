@@ -3,7 +3,7 @@ import {
   Heart, Bookmark, MapPin, Compass, BedDouble, Users, 
   Trash2, ArrowRight, Sparkles, Star
 } from 'lucide-react';
-import { savedAPI, formatMoney } from '../services/api';
+import { savedAPI, formatMoney, formatRating } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 const TABS = [
@@ -137,7 +137,7 @@ export default function SavedItems({ onOpenBooking, onNavigate }) {
               >
                 <div>
                   <div className="relative h-44 overflow-hidden">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={item.itemData?.image || 'https://images.unsplash.com/photo-1506461883276-594a12b11cf3?auto=format&fit=crop&w=800&q=80'}
                       alt={item.itemData?.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -160,7 +160,7 @@ export default function SavedItems({ onOpenBooking, onNavigate }) {
                       {item.itemData?.rating > 0 && (
                         <span className="text-xs font-bold text-amber-400 flex items-center gap-1">
                           <Star className="w-3 h-3 fill-amber-400" />
-                          {item.itemData.rating}
+                          {formatRating(item.itemData.rating)} est.
                         </span>
                       )}
                     </div>

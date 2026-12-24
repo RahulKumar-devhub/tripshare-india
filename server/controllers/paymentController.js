@@ -151,9 +151,17 @@ const processWebhookEvent = async (event, deps = {}) => {
   }
 
   if (type === 'refund.processed' || type === 'refund.created') {
+    // refundEntity.amount is THIS refund's amount, not a cumulative total.
+    // Accumulate it — unless it is the same refund an admin already
+    // recorded via the refund API (same refund id), which must not
+    // double-count when the webhook for it arrives.
     const refundPaise = Number(refundEntity?.amount);
-    if (Number.isFinite(refundPaise) && refundPaise > (payment.refundedAmountPaise || 0)) {
-      payment.refundedAmountPaise = Math.min(payment.amountPaise, refundPaise);
+    const alreadyRecorded = Boolean(refundEntity?.id) && payment.razorpayRefundId === refundEntity.id;
+    if (Number.isFinite(refundPaise) && refundPaise > 0 && !alreadyRecorded) {
+      payment.refundedAmountPaise = Math.min(
+        payment.amountPaise,
+        (payment.refundedAmountPaise || 0) + refundPaise
+      );
     }
     if (refundEntity?.id) payment.razorpayRefundId = refundEntity.id;
     payment.refundedAt = payment.refundedAt || new Date();
@@ -419,14 +427,23 @@ const verifyPayment = async (req, res) => {
       return res.status(403).json({ success: false, message: 'This payment does not belong to you.' });
     }
 
+    // Verify the signature FIRST, even for an already-paid payment: an
+    // idempotent replay must still prove it came from Razorpay checkout,
+    // not merely know the order/payment ids.
+    const valid = verifyRazorpaySignature(orderId, razorpayPaymentId, signature, razorpayKeySecret());
+    if (!valid) {
+      return res.status(400).json({ success: false, message: 'Invalid payment signature. Payment not verified.' });
+    }
+
     // Idempotent: same payment already verified.
     if (payment.status === 'paid' && payment.razorpayPaymentId === razorpayPaymentId) {
       return res.json({ success: true, demo: false, message: 'Payment already verified.', payment });
     }
-
-    const valid = verifyRazorpaySignature(orderId, razorpayPaymentId, signature, razorpayKeySecret());
-    if (!valid) {
-      return res.status(400).json({ success: false, message: 'Invalid payment signature. Payment not verified.' });
+    if (['paid', 'refunded', 'partially_refunded', 'demo'].includes(payment.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `This payment order is already ${payment.status} and cannot be verified again.`
+      });
     }
 
     payment.status = 'paid';

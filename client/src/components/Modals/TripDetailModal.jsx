@@ -72,7 +72,7 @@ export default function TripDetailModal({
       >
         {/* Hero Header with Imagery */}
         <div style={{ position: 'relative', height: '280px', background: '#0a0e17' }}>
-          <img
+          <img loading="lazy" decoding="async"
             src={imageUrl(cover)}
             alt={trip.title}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -188,7 +188,7 @@ export default function TripDetailModal({
                 }}
               >
                 {trip.organizer?.profileImage ? (
-                  <img src={imageUrl(trip.organizer.profileImage)} alt={trip.organizer.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img loading="lazy" decoding="async" src={imageUrl(trip.organizer.profileImage)} alt={trip.organizer.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   initials(trip.organizer?.fullName)
                 )}
@@ -302,7 +302,7 @@ export default function TripDetailModal({
                       overflow: 'hidden'
                     }}>
                       {u.profileImage ? (
-                        <img src={imageUrl(u.profileImage)} alt={u.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img loading="lazy" decoding="async" src={imageUrl(u.profileImage)} alt={u.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
                         initials(u.fullName)
                       )}

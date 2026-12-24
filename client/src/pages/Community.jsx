@@ -196,7 +196,7 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
                       onClick={() => onOpenProfile(story.author)}
                       className="flex items-center gap-3 cursor-pointer group"
                     >
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={story.author?.avatar || story.author?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
                         alt={story.author?.name}
                         className="w-11 h-11 rounded-full object-cover border border-white/10 group-hover:border-saffron-500 transition-colors"
@@ -223,7 +223,7 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
                   {/* Story Cover Image */}
                   {story.coverImage && (
                     <div className="h-72 sm:h-96 w-full overflow-hidden">
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={story.coverImage}
                         alt={story.title}
                         className="w-full h-full object-cover"
@@ -290,7 +290,7 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
                           <div className="space-y-3">
                             {story.comments.map((c, idx) => (
                               <div key={idx} className="p-3.5 rounded-2xl bg-white/5 border border-white/5 flex items-start gap-3">
-                                <img
+                                <img loading="lazy" decoding="async"
                                   src={c.user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
                                   alt={c.user?.name}
                                   className="w-8 h-8 rounded-full object-cover flex-shrink-0"

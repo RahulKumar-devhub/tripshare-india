@@ -426,7 +426,7 @@ export default function TravelBuddy({
                         onClick={() => onOpenProfile(req.fromUser)}
                         className="flex items-center gap-3 cursor-pointer"
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={req.fromUser?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
                           alt={req.fromUser?.fullName}
                           className="w-11 h-11 rounded-full object-cover border border-white/10"
@@ -490,7 +490,7 @@ export default function TravelBuddy({
                         onClick={() => onOpenProfile(req.toUser)}
                         className="flex items-center gap-3 cursor-pointer"
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={req.toUser?.profileImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d'}
                           alt={req.toUser?.fullName}
                           className="w-11 h-11 rounded-full object-cover border border-white/10"

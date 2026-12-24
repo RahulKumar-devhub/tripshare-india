@@ -4,8 +4,9 @@ import {
   Check, X, Heart, Share2, Sparkles, ChevronLeft, ArrowRight,
   Compass, AlertTriangle, Shield, CheckCircle2
 } from 'lucide-react';
-import { experiencesAPI, savedAPI, formatMoney, formatDate } from '../services/api';
+import { experiencesAPI, savedAPI, formatMoney, formatDate, formatRating } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { FALLBACK_EXPERIENCES } from '../data/fallbackData';
 
 export default function ExperienceDetail({
   experienceId,
@@ -28,6 +29,12 @@ export default function ExperienceDetail({
 
   const loadExperience = async () => {
     setLoading(true);
+    // Sample experiences render instantly / in demo mode; API data wins.
+    const sample = FALLBACK_EXPERIENCES.find((e) => e._id === experienceId);
+    if (sample) {
+      setExperience(sample);
+      setSelectedImage(sample.image);
+    }
     try {
       const res = await experiencesAPI.getById(experienceId);
       if (res.success && res.event) {
@@ -35,7 +42,7 @@ export default function ExperienceDetail({
         setSelectedImage(res.event.image);
       }
     } catch (err) {
-      console.error('Failed to load experience details:', err);
+      if (!sample) console.error('Failed to load experience details:', err);
     } finally {
       setLoading(false);
     }
@@ -68,12 +75,26 @@ export default function ExperienceDetail({
     }
   };
 
-  if (loading || !experience) {
+  if (loading && !experience) {
     return (
       <div className="min-h-screen bg-[#060910] text-white pt-32 pb-20 flex items-center justify-center">
         <div className="text-center text-xs text-white/50 flex items-center gap-2">
           <span className="w-4 h-4 border-2 border-saffron-500 border-t-transparent rounded-full animate-spin" />
           <span>Loading expedition details...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!experience) {
+    return (
+      <div className="min-h-screen bg-[#060910] text-white pt-32 pb-20 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <h2 className="text-2xl font-display font-extrabold text-white mb-2">Experience not found</h2>
+          <p className="text-sm text-white/60 mb-6">This experience may have been removed, or the backend is not connected (demo mode).</p>
+          <button onClick={onBack} className="btn-saffron px-6 py-3 rounded-full text-sm font-bold">
+            Back to Experiences
+          </button>
         </div>
       </div>
     );
@@ -122,7 +143,7 @@ export default function ExperienceDetail({
             </span>
             <div className="flex items-center gap-1 text-amber-400 text-xs font-bold ml-2">
               <Star className="w-3.5 h-3.5 fill-amber-400" />
-              <span>{experience.rating}</span>
+              <span>{formatRating(experience.rating)} est.</span>
               <span className="text-white/40 font-normal">({experience.reviewCount || 24} reviews)</span>
             </div>
           </div>
@@ -158,7 +179,7 @@ export default function ExperienceDetail({
                   selectedImage === img ? 'border-saffron-500' : 'border-white/10 hover:border-white/30'
                 }`}
               >
-                <img src={img} alt="Gallery" className="w-full h-full object-cover" />
+                <img loading="lazy" decoding="async" src={img} alt="Gallery" className="w-full h-full object-cover" />
               </div>
             ))}
           </div>

@@ -64,7 +64,7 @@ export default function DestinationSearchInput({
                   <span className="block text-xs text-[#7A8494] truncate">{d.state} • {d.category}</span>
                 </span>
                 <span className="flex items-center gap-1 text-xs font-bold text-[#B77900] flex-shrink-0">
-                  <Star className="w-3.5 h-3.5 fill-[#B77900]" /> {Number(d.rating).toFixed(1)}
+                  <Star className="w-3.5 h-3.5 fill-[#B77900]" /> {Number(d.rating).toFixed(1)} est.
                 </span>
               </button>
             </li>

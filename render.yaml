@@ -22,10 +22,12 @@ services:
     runtime: node
     region: singapore # closest Render region to India
     plan: free # free instances sleep when idle; upgrade for always-on
-    # Build the Vite client first (server serves client/dist), then
-    # install production server dependencies.
-    buildCommand: cd client && npm ci && npm run build && cd ../server && npm ci --omit=dev
-    startCommand: cd server && npm start
+    # Backend service root. Commands run from server/; the build still
+    # compiles the sibling client/ into client/dist, which this same
+    # Express service serves (one-service deploy, same origin).
+    rootDir: server
+    buildCommand: cd ../client && npm ci && npm run build && cd ../server && npm ci --omit=dev
+    startCommand: npm start
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -34,6 +36,10 @@ services:
         value: production
       - key: NODE_VERSION
         value: "20"
+      # Render sits behind a proxy; this lets rate limiting key on the
+      # real client IP (X-Forwarded-For). Do not remove.
+      - key: TRUST_PROXY
+        value: "1"
       # PORT is injected by Render automatically — do not set it.
       # server.js reads process.env.PORT.
 
@@ -51,7 +57,9 @@ services:
 
       # --- Admin account (used by seed / create-admin) ---
       # ADMIN_PASSWORD is REQUIRED in production (12+ characters);
-      # there is no default/hardcoded admin password.
+      # there is no default/hardcoded admin password. It is FIXED:
+      # re-running seed/create-admin keeps exactly this password —
+      # change it here and re-run create-admin to rotate.
       - key: ADMIN_NAME
         sync: false
       - key: ADMIN_EMAIL
@@ -64,14 +72,16 @@ services:
         sync: false
 
       # --- CORS + public URLs ---
-      # Same-origin deploy (this blueprint): the client is served by
-      # this same service, so "*" is acceptable. If you host the
-      # frontend on Vercel/Netlify instead, set CLIENT_ORIGIN to that
-      # exact origin, e.g. https://tripshare-india.vercel.app
-      # (The code reads CLIENT_ORIGIN and APP_URL — there is no
-      # CLIENT_URL variable in the codebase.)
-      - key: CLIENT_ORIGIN
-        value: "*"
+      # Cross-origin allowlist (comma-separated EXACT origins, no
+      # wildcard — the old CLIENT_ORIGIN=* is ignored by the code).
+      # Same-origin use (client served by this service) works regardless.
+      # Add your frontend origin here if you host it separately, e.g.
+      # https://tripshare-india.vercel.app, and add this service's own
+      # https://<your-service>.onrender.com URL after first deploy.
+      # If you clear this value entirely, code defaults apply:
+      # localhost (any port) + https://rahulkumar-devhub.github.io.
+      - key: CORS_ORIGINS
+        value: "https://rahulkumar-devhub.github.io"
       # Public frontend URL, used for password-reset links in email.
       # Set to your Render URL, e.g. https://tripshare-india.onrender.com
       - key: APP_URL
@@ -98,7 +108,11 @@ services:
 
       # --- Razorpay payments (optional) ---
       # Leave BOTH blank for clearly-labelled DEMO payment mode
-      # (no real money moves). Use rzp_test_... keys first.
+      # (no real money moves, payments marked 'demo', never 'paid').
+      # Use rzp_test_... TEST keys first and pay with Razorpay's test
+      # card 4111 1111 1111 1111 (any future expiry/CVV) or test UPI
+      # success@razorpay; swap in rzp_live_... only after KYC and a
+      # successful test payment + refund. See docs/DEPLOYMENT.md §8.
       # Webhook: POST /api/payments/webhook (signature-verified).
       # Set the same secret in Razorpay dashboard webhooks.
       - key: RAZORPAY_KEY_ID
@@ -107,6 +121,12 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+
+      # --- Booking payment expiry (optional) ---
+      - key: BOOKING_PAYMENT_TIMEOUT_MINUTES
+        value: "30"
+      - key: BOOKING_EXPIRY_SWEEP_MINUTES
+        value: "5"
 
       # --- AI Trip Planner (optional) ---
       # Set ONE of these for live LLM itineraries; leave both blank

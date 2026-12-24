@@ -4,7 +4,7 @@ import {
   Coffee, Dumbbell, ShieldCheck, Heart, ArrowUpDown, ChevronDown, 
   Sparkles, Check, X, SlidersHorizontal, ArrowRight
 } from 'lucide-react';
-import { staysAPI, savedAPI, formatMoney } from '../services/api';
+import { staysAPI, savedAPI, formatMoney, formatRating } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import DestinationSearchInput from '../components/DestinationSearchInput';
 import { FALLBACK_STAYS } from '../data/fallbackData';
@@ -358,7 +358,7 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                       <div>
                         {/* Image Banner */}
                         <div className="relative h-48 overflow-hidden">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={stay.heroImage}
                             alt={stay.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -386,7 +386,7 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                           <div className="flex items-center justify-between mb-1">
                             <div className="flex items-center gap-1 text-amber-400 text-xs font-bold">
                               <Star className="w-3.5 h-3.5 fill-amber-400" />
-                              <span>{stay.rating}</span>
+                              <span>{formatRating(stay.rating)} est.</span>
                               <span className="text-white/40 font-normal">({stay.reviewCount})</span>
                             </div>
                             <span className="text-[11px] text-white/50">{stay.distanceFromCenter}</span>

@@ -2,10 +2,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   MapPin, Compass, Calendar, ArrowRight, Sparkles, X, Info, Star, ChevronRight
 } from 'lucide-react';
-import { destinationsAPI, formatMoney } from '../services/api';
+import { destinationsAPI } from '../services/api';
 import DestinationSearchInput from '../components/DestinationSearchInput';
 import {
-  ALL_DESTINATIONS, mergeDestinations, searchAllDestinations,
+  ALL_DESTINATIONS, mergeDestinations, searchAllDestinations, formatBudgetRange, formatRating,
   DESTINATION_CATEGORIES, REGIONS
 } from '../data/destinationUtils';
 
@@ -140,7 +140,7 @@ export default function Destinations({ onNavigate, onOpenDestinationDetail }) {
                       {dest.state}
                     </span>
                     <span className="absolute top-4 right-4 px-2.5 py-1 rounded-full text-xs font-bold bg-white text-[#14181F] flex items-center gap-1">
-                      <Star className="w-3.5 h-3.5 fill-[#B77900] text-[#B77900]" /> {Number(dest.rating).toFixed(1)}
+                      <Star className="w-3.5 h-3.5 fill-[#B77900] text-[#B77900]" /> {formatRating(dest.rating)} <span className="font-medium text-[#7A8494]">est.</span>
                     </span>
                     <span className="absolute bottom-3 left-4 right-4">
                       <span className="block text-2xl font-display font-bold text-white">{dest.name}</span>
@@ -164,7 +164,7 @@ export default function Destinations({ onNavigate, onOpenDestinationDetail }) {
                         <span className="flex items-center gap-1.5">
                           <Calendar className="w-4 h-4 text-[#FF3355]" /> Best: {dest.bestSeason}
                         </span>
-                        <span className="font-bold text-[#14181F]">{formatMoney(dest.averageBudgetPerDay)}/day</span>
+                        <span className="text-right"><span className="block text-[10px] font-semibold uppercase tracking-wide text-[#7A8494]">Est. budget</span><span className="font-bold text-[#14181F]">{formatBudgetRange(dest.averageBudgetPerDay)}</span></span>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <button onClick={() => openDetail(dest)} className="py-2.5 rounded-full border border-[#E3E8EF] text-sm font-bold hover:border-[#FF3355] hover:text-[#FF3355] flex items-center justify-center gap-1.5">
@@ -212,7 +212,7 @@ export default function Destinations({ onNavigate, onOpenDestinationDetail }) {
                 <p className="text-sm text-[#3D4654] leading-relaxed">{activeModalDest.description}</p>
                 <p className="text-sm text-[#5B6575] flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#FF3355]" />
-                  Best time: {activeModalDest.bestSeason} • Avg {formatMoney(activeModalDest.averageBudgetPerDay)}/day
+                  Best time: {activeModalDest.bestSeason} • Est. budget {formatBudgetRange(activeModalDest.averageBudgetPerDay)} • ★ {formatRating(activeModalDest.rating)} est.
                 </p>
                 <button
                   onClick={() => { const n = activeModalDest.name; setActiveModalDest(null); onNavigate && onNavigate('explore', { destination: n }); }}

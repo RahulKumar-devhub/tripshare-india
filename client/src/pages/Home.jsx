@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { 
   Compass, MapPin, Calendar, Sparkles, Users, ArrowRight, ShieldCheck, 
   TrendingUp, Heart, Search, Filter, Mountain, Waves, Landmark, TreePine, 
   ChevronRight, Star, ShieldAlert, Award, Footprints, MessageSquare, 
   BedDouble, Clock, Navigation, CheckCircle2, Shield, DollarSign
 } from 'lucide-react';
-import ThreeHeroGlobe, { DESTINATIONS, POPULAR_ROUTES } from '../components/ThreeHeroGlobe';
+import { DESTINATIONS } from '../data/globeData.js';
+
+// Globe (and Three.js inside it) loads lazily, off the main bundle.
+const ThreeHeroGlobe = lazy(() => import('../components/ThreeHeroGlobe'));
 import DestinationSearchInput from '../components/DestinationSearchInput';
 import TripCard from '../components/TripCard';
 import { tripsAPI, destinationsAPI, buddiesAPI, storiesAPI, staysAPI, experiencesAPI, formatMoney, formatDate } from '../services/api';
 import { FALLBACK_TRIPS, FALLBACK_EXPERIENCES, FALLBACK_BUDDIES, FALLBACK_STAYS, FALLBACK_STORIES, FALLBACK_STATS, orFallback } from '../data/fallbackData';
-import { topDestinations, mergeDestinations } from '../data/destinationUtils';
+import { topDestinations, mergeDestinations, formatRating } from '../data/destinationUtils';
 
 export default function Home({ 
   onOpenTripDetail, 
@@ -31,6 +34,19 @@ export default function Home({
   const [featuredExperiences, setFeaturedExperiences] = useState(FALLBACK_EXPERIENCES.slice(0, 4));
   const [stories, setStories] = useState(FALLBACK_STORIES.slice(0, 4));
   const [loading, setLoading] = useState(true);
+  // Globe + Three.js (~770 kB) load only when the section nears the viewport.
+  const globeRef = useRef(null);
+  const [globeVisible, setGlobeVisible] = useState(false);
+  useEffect(() => {
+    const el = globeRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setGlobeVisible(true); return undefined; }
+    const io = new IntersectionObserver(
+      (entries) => { if (entries.some((e) => e.isIntersecting)) { setGlobeVisible(true); io.disconnect(); } },
+      { rootMargin: '400px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Integrated Hero Search Panel State
   const [fromCity, setFromCity] = useState('Delhi');
@@ -238,11 +254,17 @@ export default function Home({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-[#14181F] mb-2">Live Travel Network</h2>
           <p className="text-sm text-[#5B6575] mb-6">Tap a route or destination on the globe to set your search.</p>
-          <div className="bg-white border border-[#E8ECF2] rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(20,24,31,0.08)]">
-            <ThreeHeroGlobe
-              onSelectRoute={handleSelectRouteFromGlobe}
-              onSelectDestination={handleSelectDestinationFromGlobe}
-            />
+          <div ref={globeRef} className="bg-white border border-[#E8ECF2] rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(20,24,31,0.08)]">
+            {globeVisible ? (
+              <Suspense fallback={<div className="h-[540px] sm:h-[620px] lg:h-[680px] flex items-center justify-center text-sm text-[#5B6575]">Loading travel globe…</div>}>
+                <ThreeHeroGlobe
+                  onSelectRoute={handleSelectRouteFromGlobe}
+                  onSelectDestination={handleSelectDestinationFromGlobe}
+                />
+              </Suspense>
+            ) : (
+              <div className="h-[540px] sm:h-[620px] lg:h-[680px] flex items-center justify-center text-sm text-[#5B6575]">Loading travel globe…</div>
+            )}
           </div>
         </div>
       </section>
@@ -313,7 +335,7 @@ export default function Home({
                       {dest.category}
                     </span>
                     <span className="text-xs font-bold text-white/80">
-                      ★ {Number(dest.rating || 4.7).toFixed(1)} • {dest.state}
+                      ★ {formatRating(dest.rating)} est. • {dest.state}
                     </span>
                   </div>
 
@@ -395,7 +417,7 @@ export default function Home({
               >
                 <div>
                   <div className="relative h-44 overflow-hidden">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={exp.image}
                       alt={exp.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -410,7 +432,7 @@ export default function Home({
                       <span className="text-white/50">{exp.city}</span>
                       <div className="flex items-center gap-1 text-amber-400 font-bold">
                         <Star className="w-3 h-3 fill-amber-400" />
-                        <span>{exp.rating}</span>
+                        <span>{formatRating(exp.rating)} est.</span>
                       </div>
                     </div>
 
@@ -505,7 +527,7 @@ export default function Home({
                   className="ts-card p-5 bg-[#0c111d] border border-white/10 rounded-3xl shadow-xl flex items-center justify-between flex-wrap gap-4 hover:border-saffron-500/30"
                 >
                   <div className="flex items-center gap-4">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={buddy.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
                       alt={buddy.fullName}
                       className="w-14 h-14 rounded-2xl object-cover border border-white/15"
@@ -577,7 +599,7 @@ export default function Home({
               >
                 <div>
                   <div className="relative h-44 overflow-hidden">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={stay.heroImage}
                       alt={stay.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -592,7 +614,7 @@ export default function Home({
                       <span className="text-white/50">{stay.destination}</span>
                       <div className="flex items-center gap-1 text-amber-400 font-bold">
                         <Star className="w-3 h-3 fill-amber-400" />
-                        <span>{stay.rating}</span>
+                        <span>{formatRating(stay.rating)} est.</span>
                       </div>
                     </div>
 
@@ -768,7 +790,7 @@ export default function Home({
                 className="ts-card p-6 sm:p-8 bg-[#0c111d] border border-white/10 rounded-3xl shadow-2xl space-y-4"
               >
                 <div className="flex items-center gap-3">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={story.author?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
                     alt={story.author?.fullName || story.author?.name || 'Fellow Traveller'}
                     className="w-11 h-11 rounded-full object-cover border border-white/15"

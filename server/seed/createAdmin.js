@@ -5,10 +5,12 @@
  * Admin credentials come from the environment:
  *   ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='<strong, 12+ chars>' npm run create-admin
  *
- * Local dev only: if ADMIN_PASSWORD is not set (and NODE_ENV is not
- * "production"), a strong random password is generated, printed once to
- * the console, and written to server/.admin-credentials.local.txt
- * (gitignored). ADMIN_EMAIL defaults to admin@tripshare.in locally.
+ * If ADMIN_PASSWORD is set it is used exactly as-is on every run (fixed,
+ * never regenerated). Local dev only: if it is not set (and NODE_ENV is
+ * not "production"), the password previously saved in the gitignored
+ * server/.admin-credentials.local.txt is reused; only if none exists is
+ * a strong random one generated, printed once, and saved there.
+ * ADMIN_EMAIL defaults to admin@tripshare.in locally.
  * In production ADMIN_PASSWORD must be set.
  *
  * Optional: ADMIN_NAME, ADMIN_PHONE (10 digits), ADMIN_CITY,
@@ -25,7 +27,7 @@ const User = require('../models/User');
 const { resolveAdminCredentials } = require('../utils/credentials');
 
 async function createAdmin() {
-  const { email, password, generated } = resolveAdminCredentials();
+  const { email, password, generated, reused } = resolveAdminCredentials();
 
   const uri = process.env.MONGO_URL || process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/tripshare_india';
   await mongoose.connect(uri);
@@ -54,8 +56,8 @@ async function createAdmin() {
       console.log(`Admin user created: ${email}`);
     }
     console.log(
-      generated
-        ? 'Log in with the generated password printed above / saved in server/.admin-credentials.local.txt.'
+      generated || reused
+        ? 'Log in with the password saved in server/.admin-credentials.local.txt (gitignored). Set ADMIN_PASSWORD in server/.env to fix your own password.'
         : 'Log in via POST /api/auth/login with ADMIN_EMAIL / ADMIN_PASSWORD, then use the returned token for /api/admin/* routes.'
     );
   } finally {

@@ -53,18 +53,11 @@ dashboard behind it.
 
 ## Screenshots
 
-<!-- TODO: add real screenshots before sharing publicly.
-     Suggested shots (save under docs/screenshots/ and uncomment):
-     1. Home hero + search            docs/screenshots/home.png
-     2. Destinations grid (123)       docs/screenshots/destinations.png
-     3. Destination detail            docs/screenshots/destination-detail.png
-     4. Travel Buddy matcher          docs/screenshots/buddies.png
-     5. AI Trip Planner result        docs/screenshots/ai-planner.png
-     6. Booking wizard / payment      docs/screenshots/booking.png
-     7. Admin dashboard               docs/screenshots/admin.png
--->
-_Screenshots coming soon — see the TODO list in this section of the
-README source for the shots to capture._
+| Home | Destinations (123) |
+|---|---|
+| ![Home](docs/screenshots/home.png) | ![Destinations](docs/screenshots/destinations.png) |
+| **AI Trip Planner** | **Admin dashboard** |
+| ![AI Trip Planner](docs/screenshots/ai-planner.png) | ![Admin dashboard](docs/screenshots/admin.png) |
 
 ## Project structure
 
@@ -77,12 +70,12 @@ tripshare-india/
     netlify.toml           optional Netlify frontend (proxy + SPA fallback)
     public/                hero image + 123 destination photos
     src/
-      App.jsx              view routing (state-based) + modals
+      App.jsx              hash routing (shareable links) + modals
       animations.js        GSAP + Lenis motion (lazy-loaded)
       components/          Navbar, Footer, cards, modals, ThreeHeroGlobe
       pages/               Home, Destinations, TravelBuddy, AITripPlanner,
                            Stays, Explore, Community, AdminDashboard, ...
-      services/api.js      API client (relative /api base)
+      services/api.js      API client (VITE_API_URL / runtime config, demo fallback)
       data/                123-destination dataset + fallback data
   server/                  Node + Express backend
     server.js              API routes + serves client/dist in production

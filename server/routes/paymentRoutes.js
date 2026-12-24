@@ -9,6 +9,11 @@ const {
   razorpayWebhook
 } = require('../controllers/paymentController');
 const protect = require('../middleware/authMiddleware');
+const {
+  validateCreateOrder,
+  validatePaymentVerify,
+  validateDemoConfirm
+} = require('../middleware/validate');
 
 // Public: is real Razorpay configured, or demo mode? (keyId is public)
 router.get('/config', getPaymentConfig);
@@ -24,9 +29,9 @@ router.post(
 );
 
 // Protected payment flow
-router.post('/create-order', protect, createOrder);
-router.post('/verify', protect, verifyPayment);
-router.post('/demo-confirm', protect, demoConfirm);
+router.post('/create-order', protect, validateCreateOrder, createOrder);
+router.post('/verify', protect, validatePaymentVerify, verifyPayment);
+router.post('/demo-confirm', protect, validateDemoConfirm, demoConfirm);
 router.get('/my', protect, getMyPayments);
 
 module.exports = router;

@@ -574,7 +574,7 @@ export default function CreateTripModal({ isOpen, onClose, onTripCreated }) {
                     opacity: selectedImage === imgUrl ? 1 : 0.6
                   }}
                 >
-                  <img src={imgUrl} alt="Thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img loading="lazy" decoding="async" src={imgUrl} alt="Thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
               ))}
             </div>

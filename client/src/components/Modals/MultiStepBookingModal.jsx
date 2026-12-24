@@ -460,7 +460,7 @@ export default function MultiStepBookingModal({
         {step === 1 && (
           <div className="space-y-4">
             <div className="ts-on-photo relative h-44 rounded-2xl overflow-hidden border border-white/10">
-              <img
+              <img loading="lazy" decoding="async"
                 src={item.heroImage || item.image}
                 alt={item.title || item.name}
                 className="w-full h-full object-cover"

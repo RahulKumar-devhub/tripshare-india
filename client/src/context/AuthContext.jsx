@@ -7,6 +7,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [unreadNotifsCount, setUnreadNotifsCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
 
   // Modal states
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -30,12 +31,31 @@ export const AuthProvider = ({ children }) => {
   const refreshNotifications = useCallback(async () => {
     if (!getToken()) return;
     try {
-      const data = await api.getNotifications();
-      setUnreadNotifsCount(data.unreadCount || 0);
+      const [notifs, messages] = await Promise.allSettled([
+        api.getNotifications(),
+        api.getUnreadMessagesCount()
+      ]);
+      if (notifs.status === 'fulfilled') {
+        setUnreadNotifsCount(notifs.value.unreadCount || 0);
+      }
+      if (messages.status === 'fulfilled') {
+        setUnreadMessagesCount(messages.value.unreadCount ?? messages.value.count ?? 0);
+      }
     } catch {
       // ignore
     }
   }, []);
+
+  // Poll notification/message badges every 15s so they update without a
+  // refresh. Skips hidden tabs and logged-out/demo sessions.
+  useEffect(() => {
+    if (!user) return undefined;
+    refreshNotifications();
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') refreshNotifications();
+    }, 15000);
+    return () => clearInterval(id);
+  }, [user, refreshNotifications]);
 
   const refreshUser = useCallback(async () => {
     const token = getToken();
@@ -84,6 +104,7 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
     setUser(null);
     setUnreadNotifsCount(0);
+    setUnreadMessagesCount(0);
     showToast('You have been logged out.', 'info');
   };
 
@@ -101,6 +122,7 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: !!user,
         loading,
         unreadNotifsCount,
+        unreadMessagesCount,
         login,
         signup,
         logout,

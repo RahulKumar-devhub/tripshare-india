@@ -1,4 +1,52 @@
-const API_BASE = '/api';
+// ---------------------------------------------------------------------------
+// API base resolution (first match wins):
+//   1. window.__TRIPSHARE_API_URL__   — runtime override (set before app loads)
+//   2. localStorage 'ts_api_url'      — per-browser override for testing, e.g.
+//        localStorage.setItem('ts_api_url', 'https://api.example.com')
+//   3. import.meta.env.VITE_API_URL   — build-time config (see .env.example)
+//   4. '/api'                         — same origin (Render serves client+API;
+//                                        Vite dev server proxies /api to :5000)
+// Values may be an origin ('https://api.example.com') or already end in
+// '/api' ('https://api.example.com/api'); both are accepted.
+//
+// Demo mode: on a static host (e.g. GitHub Pages) with no backend configured
+// or reachable, requests fail fast and pages render their bundled sample
+// data (src/data/fallbackData.js). The Navbar shows a "Demo mode" badge
+// while this is active. Any successful JSON response clears demo mode, so a
+// same-origin deployment self-corrects even without VITE_API_URL.
+// ---------------------------------------------------------------------------
+const normalizeApiBase = (value) => {
+  const v = String(value || '').trim().replace(/\/+$/, '');
+  if (!v) return '';
+  return v.endsWith('/api') ? v : `${v}/api`;
+};
+
+const runtimeOverride = () => {
+  try {
+    return window.__TRIPSHARE_API_URL__ || localStorage.getItem('ts_api_url') || '';
+  } catch {
+    return '';
+  }
+};
+
+export const isApiConfigured = () =>
+  Boolean(normalizeApiBase(runtimeOverride() || import.meta.env.VITE_API_URL));
+
+export const getApiBase = () =>
+  normalizeApiBase(runtimeOverride() || import.meta.env.VITE_API_URL) || '/api';
+
+// Starts on for production builds with no configured backend (static hosting);
+// cleared by the first successful API response (same-origin backend).
+let demoMode = !import.meta.env.DEV && !isApiConfigured();
+export const isDemoMode = () => demoMode;
+export const DEMO_MODE_EVENT = 'tripshare:demo-mode';
+const setDemoMode = (next) => {
+  if (demoMode === next) return;
+  demoMode = next;
+  try {
+    window.dispatchEvent(new CustomEvent(DEMO_MODE_EVENT, { detail: { demoMode } }));
+  } catch { /* non-browser environment */ }
+};
 
 export const getToken = () => localStorage.getItem('ts_token');
 export const setToken = (token) => {
@@ -12,13 +60,32 @@ export async function request(path, { method = 'GET', body, isForm = false } = {
   if (token) headers['Authorization'] = `Bearer ${token}`;
   if (!isForm && body) headers['Content-Type'] = 'application/json';
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: isForm ? body : body ? JSON.stringify(body) : undefined
-  });
+  let res;
+  try {
+    res = await fetch(`${getApiBase()}${path}`, {
+      method,
+      headers,
+      body: isForm ? body : body ? JSON.stringify(body) : undefined,
+      // Never let a sleeping/absent backend hang the UI (or a poll) forever.
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(12000)
+        : undefined
+    });
+  } catch {
+    // Network error / timeout / CORS: backend unreachable -> demo fallback.
+    setDemoMode(true);
+    throw new Error('Demo mode: the TripShare backend is not connected, so sample data is shown.');
+  }
 
-  const data = await res.json().catch(() => ({}));
+  const isJson = (res.headers.get('content-type') || '').includes('application/json');
+  const data = isJson ? await res.json().catch(() => ({})) : {};
+  if (!isJson && (res.status === 404 || res.status === 405)) {
+    // A static host answering /api/* with its HTML 404 page: no backend here.
+    setDemoMode(true);
+    throw new Error('Demo mode: the TripShare backend is not connected, so sample data is shown.');
+  }
+  // Any other response (including 4xx JSON errors) means a backend answered.
+  setDemoMode(false);
   if (!res.ok) {
     throw new Error(data.message || 'Something went wrong. Please try again.');
   }
@@ -36,6 +103,14 @@ export const formatDate = (d) => {
 };
 
 export const formatMoney = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+
+// Ratings shown in the UI are estimates: clamp to 0-5, one decimal.
+export const clampRating = (r) => {
+  const n = Number(r);
+  if (!Number.isFinite(n) || n <= 0) return 4.7;
+  return Math.round(Math.min(5, Math.max(0, n)) * 10) / 10;
+};
+export const formatRating = (r) => clampRating(r).toFixed(1);
 
 export const imageUrl = (path) => {
   if (!path) return 'https://images.unsplash.com/photo-1506461883276-594a12b11cf3?auto=format&fit=crop&w=800&q=80';

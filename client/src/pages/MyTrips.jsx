@@ -215,7 +215,7 @@ export default function MyTrips({
                   className="p-5 rounded-2xl bg-[#0e1320] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl"
                 >
                   <div className="flex items-start gap-4">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={inv.sender?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
                       alt={inv.sender?.name}
                       className="w-12 h-12 rounded-full object-cover border border-white/10"

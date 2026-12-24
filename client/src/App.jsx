@@ -1,34 +1,87 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
-import NotificationDrawer from './components/NotificationDrawer';
 
-// Pages
+// Pages — Home is the landing view and stays in the main bundle; every
+// other page is code-split and loads on first navigation to it.
 import Home from './pages/Home';
-import Explore from './pages/Explore';
-import Stays from './pages/Stays';
-import TravelBuddy from './pages/TravelBuddy';
-import TripPlanner from './pages/TripPlanner';
-import ExpenseManager from './pages/ExpenseManager';
-import SavedItems from './pages/SavedItems';
-import Connections from './pages/Connections';
-import Destinations from './pages/Destinations';
-import DestinationDetail from './pages/DestinationDetail';
-import ExperienceDetail from './pages/ExperienceDetail';
-import Community from './pages/Community';
-import MyTrips from './pages/MyTrips';
-import AdminDashboard from './pages/AdminDashboard';
-import AITripPlanner from './pages/AITripPlanner';
+const Explore = lazy(() => import('./pages/Explore'));
+const Stays = lazy(() => import('./pages/Stays'));
+const TravelBuddy = lazy(() => import('./pages/TravelBuddy'));
+const TripPlanner = lazy(() => import('./pages/TripPlanner'));
+const ExpenseManager = lazy(() => import('./pages/ExpenseManager'));
+const SavedItems = lazy(() => import('./pages/SavedItems'));
+const Connections = lazy(() => import('./pages/Connections'));
+const Destinations = lazy(() => import('./pages/Destinations'));
+const DestinationDetail = lazy(() => import('./pages/DestinationDetail'));
+const ExperienceDetail = lazy(() => import('./pages/ExperienceDetail'));
+const Community = lazy(() => import('./pages/Community'));
+const MyTrips = lazy(() => import('./pages/MyTrips'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AITripPlanner = lazy(() => import('./pages/AITripPlanner'));
 
-// Modals
-import AuthModal from './components/Modals/AuthModal';
-import TripDetailModal from './components/Modals/TripDetailModal';
-import CreateTripModal from './components/Modals/CreateTripModal';
-import UserProfileModal from './components/Modals/UserProfileModal';
-import EditProfileModal from './components/Modals/EditProfileModal';
-import InviteBuddyModal from './components/Modals/InviteBuddyModal';
-import MultiStepBookingModal from './components/Modals/MultiStepBookingModal';
+// Modals — only rendered when open, so they are lazy too.
+const AuthModal = lazy(() => import('./components/Modals/AuthModal'));
+const TripDetailModal = lazy(() => import('./components/Modals/TripDetailModal'));
+const CreateTripModal = lazy(() => import('./components/Modals/CreateTripModal'));
+const UserProfileModal = lazy(() => import('./components/Modals/UserProfileModal'));
+const EditProfileModal = lazy(() => import('./components/Modals/EditProfileModal'));
+const InviteBuddyModal = lazy(() => import('./components/Modals/InviteBuddyModal'));
+const MultiStepBookingModal = lazy(() => import('./components/Modals/MultiStepBookingModal'));
+const NotificationDrawer = lazy(() => import('./components/NotificationDrawer'));
+
+const PageFallback = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <span className="w-6 h-6 border-2 border-[#FF3355] border-t-transparent rounded-full animate-spin" aria-label="Loading" />
+  </div>
+);
+
+// ---------------------------------------------------------------------------
+// Hash routing: page state <-> location.hash, so back/forward and deep
+// links work on static hosting (GitHub Pages) with no server rewrites.
+//   #/home #/explore #/destinations #/destination/<slug> #/buddies
+//   #/stays #/ai #/planner #/expenses #/saved #/connections #/community
+//   #/mytrips #/admin #/experience/<id>
+// Aliases accepted on read: #/messages, #/my-trips, #/ai-planner.
+// ---------------------------------------------------------------------------
+const VIEW_TO_HASH = {
+  home: '#/home',
+  explore: '#/explore',
+  stays: '#/stays',
+  buddies: '#/buddies',
+  planner: '#/planner',
+  expenses: '#/expenses',
+  saved: '#/saved',
+  connections: '#/connections',
+  destinations: '#/destinations',
+  community: '#/community',
+  mytrips: '#/mytrips',
+  'ai-planner': '#/ai',
+  admin: '#/admin'
+};
+const HASH_ALIASES = { messages: 'connections', 'my-trips': 'mytrips', 'ai-planner': 'ai-planner', ai: 'ai-planner', '': 'home' };
+
+function parseHash() {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [head, param] = raw.split('/');
+  const view = HASH_ALIASES[head] || head;
+  if (view === 'destination' && param) {
+    return { view: 'destination-detail', slug: decodeURIComponent(param) };
+  }
+  if (view === 'experience' && param) {
+    return { view: 'experience-detail', experienceId: decodeURIComponent(param) };
+  }
+  if (Object.prototype.hasOwnProperty.call(VIEW_TO_HASH, view)) return { view };
+  return { view: 'home' };
+}
+
+function hashFor(view, slug, experienceId) {
+  if (view === 'destination-detail') return `#/destination/${encodeURIComponent(slug || 'manali')}`;
+  if (view === 'experience-detail' && experienceId) return `#/experience/${encodeURIComponent(experienceId)}`;
+  return VIEW_TO_HASH[view] || '#/home';
+}
+
 import { buddiesAPI } from './services/api';
 
 export default function App() {
@@ -41,13 +94,41 @@ export default function App() {
     showToast
   } = useAuth();
 
-  // Navigation State
-  const [currentView, setCurrentView] = useState('home');
+  // Navigation State (initialised from the URL hash for deep links)
+  const [initialRoute] = useState(parseHash);
+  const [currentView, setCurrentView] = useState(initialRoute.view);
   const [viewFilters, setViewFilters] = useState({});
 
   // Dynamic Detail State
-  const [selectedDestinationSlug, setSelectedDestinationSlug] = useState('manali');
-  const [selectedExperienceId, setSelectedExperienceId] = useState(null);
+  const [selectedDestinationSlug, setSelectedDestinationSlug] = useState(initialRoute.slug || 'manali');
+  const [selectedExperienceId, setSelectedExperienceId] = useState(initialRoute.experienceId || null);
+
+  // Back/forward + manually edited hashes drive the page state.
+  useEffect(() => {
+    const onHashChange = () => {
+      const route = parseHash();
+      if (route.slug) setSelectedDestinationSlug(route.slug);
+      if (route.experienceId) setSelectedExperienceId(route.experienceId);
+      setCurrentView(route.view);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Page state drives the hash (pushes a history entry per navigation).
+  // The first sync only normalises the URL (replace, no extra entry), and
+  // a hash that already matches (back/forward) is left untouched.
+  const hashSyncedRef = useRef(false);
+  useEffect(() => {
+    const target = hashFor(currentView, selectedDestinationSlug, selectedExperienceId);
+    if (window.location.hash === target) { hashSyncedRef.current = true; return; }
+    if (!hashSyncedRef.current) {
+      hashSyncedRef.current = true;
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${target}`);
+    } else {
+      window.location.hash = target;
+    }
+  }, [currentView, selectedDestinationSlug, selectedExperienceId]);
 
   // Booking Modal State
   const [bookingModal, setBookingModal] = useState({
@@ -104,7 +185,7 @@ export default function App() {
       resetToken,
       resetEmail: params.get('email') || ''
     });
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   const handleNavigate = (view, filters = {}) => {
@@ -171,6 +252,7 @@ export default function App() {
 
       {/* MAIN VIEW CONTAINER */}
       <main className="flex-grow">
+        <Suspense fallback={<PageFallback />}>
         {currentView === 'home' && (
           <Home
             onOpenTripDetail={(trip) => setSelectedTrip(trip)}
@@ -287,18 +369,24 @@ export default function App() {
         {currentView === 'admin' && (
           <AdminDashboard onOpenAuth={handleOpenAuth} />
         )}
+        </Suspense>
       </main>
 
       {/* GLOBAL FOOTER */}
       <Footer onNavigate={handleNavigate} />
 
       {/* NOTIFICATION DRAWER */}
-      <NotificationDrawer
-        isOpen={isNotificationDrawerOpen}
-        onClose={() => setIsNotificationDrawerOpen(false)}
-        onNavigate={handleNavigate}
-      />
+      {isNotificationDrawerOpen && (
+        <Suspense fallback={null}>
+          <NotificationDrawer
+            isOpen={isNotificationDrawerOpen}
+            onClose={() => setIsNotificationDrawerOpen(false)}
+            onNavigate={handleNavigate}
+          />
+        </Suspense>
+      )}
 
+      <Suspense fallback={null}>
       {/* 7-STEP BOOKING WIZARD MODAL */}
       {bookingModal.isOpen && (
         <MultiStepBookingModal
@@ -381,6 +469,8 @@ export default function App() {
           onClose={() => setSelectedInviteBuddy(null)}
         />
       )}
+
+      </Suspense>
 
       {/* TOAST SYSTEM CONTAINER */}
       <div className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm pointer-events-none">

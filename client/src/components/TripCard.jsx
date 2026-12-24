@@ -136,7 +136,7 @@ export default function TripCard({
                 overflow: 'hidden'
               }}>
                 {trip.organizer?.profileImage ? (
-                  <img src={imageUrl(trip.organizer.profileImage)} alt={trip.organizer.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img loading="lazy" decoding="async" src={imageUrl(trip.organizer.profileImage)} alt={trip.organizer.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   initials(trip.organizer?.fullName)
                 )}
@@ -152,7 +152,7 @@ export default function TripCard({
               <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--saffron)', fontFamily: 'var(--font-display)' }}>
                 {formatMoney(trip.budget)}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>per person</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>est. budget / person</div>
             </div>
           </div>
 
