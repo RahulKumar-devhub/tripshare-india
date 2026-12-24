@@ -84,17 +84,17 @@ export default function Navbar({
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-[#E8ECF2] shadow-[0_2px_16px_rgba(20,24,31,0.06)]">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 flex items-center justify-between h-[72px]">
+      <div className="max-w-[1440px] mx-auto px-2 sm:px-5 flex items-center justify-between gap-2 h-[72px]">
         {/* Brand Logo */}
         <button
           onClick={() => handleNav('home')}
-          className="flex items-center gap-2.5 text-left focus:outline-none group shrink-0"
+          className="flex items-center gap-1.5 sm:gap-2.5 text-left focus:outline-none group shrink min-w-0"
         >
-          <div className="w-10 h-10 rounded-2xl bg-saffron-500 flex items-center justify-center shadow-lg shadow-saffron-500/25 group-hover:scale-105 transition-transform">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-xl sm:rounded-2xl bg-saffron-500 flex items-center justify-center shadow-lg shadow-saffron-500/25 group-hover:scale-105 transition-transform">
             <Compass className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="font-display text-lg font-extrabold text-white leading-none tracking-tight whitespace-nowrap">
+            <div className="font-display text-[15px] sm:text-lg font-extrabold text-white leading-none tracking-tight whitespace-nowrap">
               Trip<span className="text-saffron-500">share</span> India
             </div>
             <div className="hidden 2xl:block text-[10px] text-white/40 tracking-wider uppercase font-semibold mt-0.5 whitespace-nowrap">
@@ -136,7 +136,7 @@ export default function Navbar({
         </nav>
 
         {/* Right Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {demoMode && (
             <span
               title="No backend connected — showing sample data. Set VITE_API_URL to go live."
@@ -250,16 +250,16 @@ export default function Navbar({
             </div>
           ) : (
             /* Guest Auth Buttons */
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={() => onOpenAuth ? onOpenAuth('login') : openAuth('login')}
-                className="btn-outline py-2 px-3.5 rounded-xl text-xs font-semibold"
+                className="btn-outline !py-1.5 !px-2.5 sm:!py-[0.7rem] sm:!px-[1.4rem] rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap"
               >
                 Log In
               </button>
               <button
                 onClick={() => onOpenAuth ? onOpenAuth('signup') : openAuth('signup')}
-                className="btn-saffron py-2 px-3.5 rounded-xl text-xs font-bold shadow-saffron"
+                className="btn-saffron !py-1.5 !px-2.5 sm:!py-[0.7rem] sm:!px-[1.4rem] rounded-xl text-[11px] sm:text-xs font-bold shadow-saffron whitespace-nowrap"
               >
                 Join Free
               </button>
@@ -269,7 +269,7 @@ export default function Navbar({
           {/* Mobile Hamburger Toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="xl:hidden w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white"
+            className="xl:hidden w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

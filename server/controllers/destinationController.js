@@ -1,6 +1,7 @@
 ﻿const Destination = require('../models/Destination');
 const Trip = require('../models/Trip');
 const User = require('../models/User');
+const { escapeRegExp, asSearchTerm, literalRegex } = require('../utils/escapeRegExp');
 
 // GET /api/destinations - public - fetch all Indian destinations
 const getAllDestinations = async (req, res) => {
@@ -14,8 +15,8 @@ const getAllDestinations = async (req, res) => {
     if (featured === 'true') {
       query.featured = true;
     }
-    if (search) {
-      const searchRe = { $regex: search.trim(), $options: 'i' };
+    if (asSearchTerm(search)) {
+      const searchRe = literalRegex(search);
       query.$or = [{ name: searchRe }, { state: searchRe }, { tagLine: searchRe }, { highlights: searchRe }];
     }
 
@@ -36,7 +37,7 @@ const getDestinationBySlug = async (req, res) => {
 
     // Find active trips heading to this destination
     const trips = await Trip.find({
-      destination: { $regex: destination.name, $options: 'i' },
+      destination: { $regex: escapeRegExp(destination.name), $options: 'i' },
       status: 'active'
     })
       .populate('organizer', 'fullName city profileImage travelStyle verified')
@@ -45,8 +46,8 @@ const getDestinationBySlug = async (req, res) => {
     // Find fellow travelers interested in this destination
     const travelers = await User.find({
       $or: [
-        { bucketList: { $regex: destination.name, $options: 'i' } },
-        { destinationsVisited: { $regex: destination.name, $options: 'i' } }
+        { bucketList: { $regex: escapeRegExp(destination.name), $options: 'i' } },
+        { destinationsVisited: { $regex: escapeRegExp(destination.name), $options: 'i' } }
       ]
     })
       .select('fullName city profileImage travelStyle interests verified bio')

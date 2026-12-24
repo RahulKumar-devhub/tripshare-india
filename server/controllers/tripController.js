@@ -1,5 +1,6 @@
 const Trip = require('../models/Trip');
 const Notification = require('../models/Notification');
+const { asSearchTerm, literalRegex } = require('../utils/escapeRegExp');
 
 // GET /api/trips - public - get all trips with filtering and sorting
 const getAllTrips = async (req, res) => {
@@ -18,24 +19,26 @@ const getAllTrips = async (req, res) => {
 
     const query = { status: 'active' };
 
-    if (destination) {
-      query.$or = [
-        { destination: { $regex: destination.trim(), $options: 'i' } },
-        { toCity: { $regex: destination.trim(), $options: 'i' } }
-      ];
+    const andClauses = [];
+    if (asSearchTerm(destination)) {
+      const destinationRe = literalRegex(destination);
+      andClauses.push({ $or: [{ destination: destinationRe }, { toCity: destinationRe }] });
     }
 
-    if (search) {
-      const searchRe = { $regex: search.trim(), $options: 'i' };
-      query.$or = [
-        { title: searchRe },
-        { destination: searchRe },
-        { fromCity: searchRe },
-        { toCity: searchRe },
-        { description: searchRe },
-        { tags: searchRe }
-      ];
+    if (asSearchTerm(search)) {
+      const searchRe = literalRegex(search);
+      andClauses.push({
+        $or: [
+          { title: searchRe },
+          { destination: searchRe },
+          { fromCity: searchRe },
+          { toCity: searchRe },
+          { description: searchRe },
+          { tags: searchRe }
+        ]
+      });
     }
+    if (andClauses.length > 0) query.$and = andClauses;
 
     if (travelStyle && travelStyle !== 'All') {
       query.travelStyle = travelStyle;
@@ -129,6 +132,10 @@ const createTrip = async (req, res) => {
         success: false,
         message: 'Title, destination, origin, dates, budget, style, and description are all required.'
       });
+    }
+
+    if (!Number.isFinite(finalBudget) || finalBudget <= 0) {
+      return res.status(400).json({ success: false, message: 'Budget must be greater than 0.' });
     }
 
     if (new Date(endDate) < new Date(startDate)) {

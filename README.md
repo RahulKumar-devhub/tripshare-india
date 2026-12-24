@@ -8,30 +8,44 @@ dashboard behind it.
 
 ![TripShare India architecture and features](docs/architecture.png)
 
-> ## 🌐 Live demo: https://rahulkumar-devhub.github.io/tripshare-india/
+> ## 🌐 Live: https://rahulkumar-devhub.github.io/tripshare-india/
 >
 > Open the link — no setup needed. The frontend is live on GitHub
-> Pages with showcase data; the full backend (auth, bookings, payments)
-> runs with the setup below, and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
-> is the checklist to deploy it on Render + MongoDB Atlas.
+> Pages and is connected to the live backend at
+> https://tripshare-india-api.onrender.com (Render free tier) via
+> `VITE_API_URL` (see `client/.env.production`), so auth, trips,
+> bookings and realtime chat run against the real API and database —
+> this is not showcase/sample data. The database was auto-seeded on
+> first startup (123 destinations, 5 trips, 8 stays, 6 experiences).
+>
+> Honest current limits: Render's free tier sleeps when idle, so the
+> first request can take ~50 seconds to wake — the app shows a
+> "server waking up" banner while that happens. Payments are in
+> clearly-labelled **demo mode** (no Razorpay keys configured, no real
+> money moves), the AI planner runs its built-in **offline planner**
+> (no GPT/Gemini key configured), and password-reset email needs SMTP
+> configured with a Gmail App Password (see
+> [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
 | Frontend | React 18 + Vite, Tailwind CSS, GSAP + Lenis (scroll/reveal motion), Three.js (hero globe), Lucide icons |
-| Backend | Node.js + Express REST API |
+| Backend | Node.js + Express REST API, Socket.io (realtime chat) |
 | Database | MongoDB + Mongoose |
 | Auth | JWT + bcrypt password hashing |
 | Payments | Razorpay (real mode with keys, clearly-labelled demo mode without) |
 | AI planner | OpenAI or Gemini when a key is configured; built-in offline planner otherwise |
 | Email | Nodemailer + SMTP (password-reset emails) |
 | Uploads | Multer (admin/event images, served from `/uploads`) |
+| Photos | Local WebP images (hero + 123 destination photos in `client/public/`) |
+| Hosting (live) | Frontend: GitHub Pages · Backend: Render free tier (`tripshare-india-api`) · DB: MongoDB Atlas |
 
 ## Features
 
 - **123 destinations** — searchable/filterable catalogue with detail
-  pages (best season, budget per day, highlights, local photos;
+  pages (best season, budget per day, highlights, local WebP photos;
   image credits in [`docs/destination-image-credits.md`](docs/destination-image-credits.md))
 - **Travel Buddy matcher** — match with travellers by destination and
   dates, send/accept connect requests, invite buddies to your trips
@@ -45,7 +59,8 @@ dashboard behind it.
   verification; demo mode (no real money) when keys are absent
 - **Expense manager** — group expenses with per-person splits
 - **Community** — travel stories with likes/comments, notifications,
-  persistent 1:1 messaging between connected buddies, saved items
+  persistent 1:1 messaging between connected buddies with realtime
+  Socket.io push (typing/read receipts, polling fallback), saved items
 - **Accounts** — signup/login, profile editing, forgot/reset
   password via emailed token (never returned in the API response)
 - **Admin dashboard** — platform stats/analytics, users/customers,
@@ -68,7 +83,8 @@ tripshare-india/
     vite.config.js         dev proxy: /api and /uploads -> :5000
     vercel.json            optional Vercel frontend (proxy + SPA fallback)
     netlify.toml           optional Netlify frontend (proxy + SPA fallback)
-    public/                hero image + 123 destination photos
+    .env.production        VITE_API_URL -> live Render backend (GitHub Pages build)
+    public/                hero.webp + 123 destination WebP photos
     src/
       App.jsx              hash routing (shareable links) + modals
       animations.js        GSAP + Lenis motion (lazy-loaded)
@@ -78,7 +94,9 @@ tripshare-india/
       services/api.js      API client (VITE_API_URL / runtime config, demo fallback)
       data/                123-destination dataset + fallback data
   server/                  Node + Express backend
-    server.js              API routes + serves client/dist in production
+    server.js              entry: DB connect, auto-seed, Socket.io, listen
+    app.js                 Express app (API routes, serves client/dist if present)
+    realtime/socket.js     Socket.io realtime chat (JWT-authenticated)
     .env.example           every env var, documented (copy to .env)
     config/                db.js (Mongo), upload.js (Multer)
     models/                User, Trip, Destination, Stay, Event, Booking,
@@ -86,7 +104,8 @@ tripshare-india/
     routes/  controllers/  auth, trips, buddies, destinations, bookings,
                            payments, ai, admin, messages, stories, ...
     middleware/            auth (JWT), admin guard
-    seed/                  seed.js, createAdmin.js, destinationsList.js
+    seed/                  seed.js, autoSeed.js (seeds an empty DB on startup),
+                           createAdmin.js, destinationsList.js, seedTrips/Stays/...
     utils/                 mailer.js (SMTP), credentials.js (admin/demo passwords)
   render.yaml              Render Blueprint (one-service deploy)
   docs/
@@ -107,8 +126,10 @@ Prerequisites: Node.js 20+, and MongoDB — either local
 cd server
 npm install
 cp .env.example .env   # then fill in values (see env table below)
-npm run seed           # seed destinations, stays, trips, demo users, admin
 npm run dev            # nodemon; or: npm start
+# An empty DB is auto-seeded on startup (123 destinations, 5 trips,
+# 8 stays, 6 experiences, demo users, admin). `npm run seed` forces a
+# manual re-seed instead — see the warning below.
 ```
 
 API runs at `http://localhost:5000` — check
@@ -160,15 +181,21 @@ Server vars live in `server/.env` locally (template:
 | `JWT_SECRET` | **Yes** | JWT signing secret — long random string |
 | `JWT_EXPIRES_IN` | No (`7d`) | Token lifetime |
 | `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_PHONE` / `ADMIN_CITY` | For seed/admin | Admin account created by seed / create-admin |
-| `CLIENT_ORIGIN` | Yes | CORS origin: `*` same-origin, or exact frontend origin in split deploy |
+| `CORS_ORIGINS` | Yes (split deploy) | Comma-separated **exact** frontend origins allowed cross-origin, e.g. `https://rahulkumar-devhub.github.io`. No wildcard: legacy `CLIENT_ORIGIN=*` is ignored (a specific `CLIENT_ORIGIN` value is still honoured as a fallback). Blank = defaults: localhost (any port) + `https://rahulkumar-devhub.github.io` |
 | `APP_URL` | Yes | Public frontend URL used in password-reset email links |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | For reset email | SMTP settings; Gmail needs an App Password (see DEPLOYMENT.md). Blank = reset emails disabled |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | For real payments | Both blank = demo payment mode |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | For real payments | Keys blank = demo payment mode (current live state). Webhook secret verifies `POST /api/payments/webhook` |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | Optional | Live GPT planner (model default `gpt-4o-mini`) |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Optional | Gemini planner if no OpenAI key (model default `gemini-1.5-flash`) |
 
-The client reads no env vars: it calls the relative `/api` path
-(dev proxy locally, same-origin or host rewrites in production).
+The client reads one build-time env var, `VITE_API_URL` (backend
+origin, e.g. `https://tripshare-india-api.onrender.com`; a trailing
+`/api` is also accepted). The GitHub Pages production build gets it
+from `client/.env.production`. When it is unset the client calls the
+relative `/api` path (Vite dev proxy locally, same-origin when the
+Express server serves `client/dist`). Runtime overrides
+(`window.__TRIPSHARE_API_URL__`, `localStorage` `ts_api_url`) are
+checked first — see `client/src/services/api.js`.
 
 ## Payments: demo vs. real
 
@@ -180,8 +207,13 @@ The client reads no env vars: it calls the relative `/api` path
   the booking record, and a booking is marked paid only after the
   server verifies the Razorpay signature (HMAC SHA256) on
   `POST /api/payments/verify`.
-- There is **no Razorpay webhook endpoint yet** — see
-  `docs/DEPLOYMENT.md` Section 8 for the implication and the plan.
+- The Razorpay **webhook is implemented**: `POST /api/payments/webhook`
+  verifies the HMAC signature over the raw body with
+  `RAZORPAY_WEBHOOK_SECRET` and confirms bookings idempotently even if
+  the user closes the tab after paying. It only becomes active once
+  Razorpay keys + the webhook secret are configured (currently absent,
+  so live payments stay in demo mode) — see `docs/DEPLOYMENT.md`
+  Section 8.
 
 ## API overview
 
@@ -195,7 +227,7 @@ Base: `/api` · Protected routes need `Authorization: Bearer <jwt>`.
 | Buddies | `POST /buddies/match`, `POST /buddies/connect`, `GET /buddies/requests`, `GET /buddies/connected` |
 | Stays / Experiences | `GET /stays`, `GET /events` |
 | Bookings | `POST /bookings`, `GET /bookings/my`, `PUT /bookings/:id/cancel` |
-| Payments | `GET /payments/config`, `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/demo-confirm` |
+| Payments | `GET /payments/config`, `POST /payments/create-order`, `POST /payments/verify`, `POST /payments/demo-confirm`, `POST /payments/webhook` (Razorpay-signed) |
 | AI | `POST /ai/plan`, `POST /ai/chat` (rate-limited) |
 | Expenses | `POST /expenses`, `GET /expenses/my`, `GET /expenses/trip/:tripId` |
 | Messages / Stories / Notifications | `/messages/*`, `/stories/*`, `/notifications/*` |
@@ -205,12 +237,27 @@ Base: `/api` · Protected routes need `Authorization: Bearer <jwt>`.
 
 ## Deployment
 
+**Current live setup:** frontend on GitHub Pages
+(https://rahulkumar-devhub.github.io/tripshare-india/, built with
+`VITE_API_URL` from `client/.env.production`) → backend on Render
+free tier (https://tripshare-india-api.onrender.com, health check
+`/api/health`, sleeps when idle — ~50s wake with an in-app banner) →
+MongoDB Atlas, auto-seeded on first startup.
+
+> ⚠️ `render.yaml` still names its Blueprint service
+> `tripshare-india`, but the live Render service is
+> `tripshare-india-api`. Applying the Blueprint as-is would create a
+> differently-named service with a different URL — rename the service
+> in `render.yaml` (or in the Render dashboard) and update
+> `VITE_API_URL`, `CORS_ORIGINS`, `APP_URL` and the Razorpay webhook
+> URL to match before relying on it.
+
 See **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)** for the full
 checklist: GitHub push, MongoDB Atlas, Render Blueprint
-(`render.yaml`, health check `/api/health`), production seeding and
-admin creation, SMTP Gmail App Password, Razorpay test→live keys,
-AI keys, CORS/`APP_URL`, and the optional Vercel/Netlify split
-frontend (`client/vercel.json`, `client/netlify.toml`).
+(`render.yaml`, health check `/api/health`), auto-seeding and admin
+creation, SMTP Gmail App Password, Razorpay test→live keys + webhook,
+AI keys, `CORS_ORIGINS`/`APP_URL`, and the optional Vercel/Netlify
+split frontend (`client/vercel.json`, `client/netlify.toml`).
 
 ## Notes & honest limitations
 
@@ -218,7 +265,15 @@ frontend (`client/vercel.json`, `client/netlify.toml`).
   refreshes; all real data lives in MongoDB.
 - Uploaded images are stored on the server filesystem
   (`server/uploads/`) — ephemeral on Render's free tier.
-- Seed data (demo users, trips, stories, stays) is sample content
-  for development/demo, not real listings.
+- Seed data (demo users, trips, stories, stays, experiences) is
+  sample content for development/demo, not real listings; the live
+  database was auto-seeded with it (123 destinations, 5 trips,
+  8 stays, 6 experiences).
+- Live payments are demo mode (no Razorpay keys), the live AI
+  planner is the offline planner (no GPT/Gemini key), and
+  password-reset email needs SMTP with a Gmail App Password
+  configured on the server.
+- The live backend is on Render's free tier: it sleeps when idle
+  (~50s wake, shown with a "server waking up" banner).
 - Forgot-password tokens are only ever emailed, never returned by
   the API or logged.

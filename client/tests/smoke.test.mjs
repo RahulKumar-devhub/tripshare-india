@@ -14,3 +14,22 @@ test('api waking + keepalive present', () => {
   const api = fs.readFileSync(path.join(root,'src/services/api.js'),'utf8');
   assert.match(api, /WAKING_EVENT/); assert.match(api, /Keep-alive/);
 });
+test('footer links use onNavigate + real view names', () => {
+  const footer = fs.readFileSync(path.join(root,'src/components/Footer.jsx'),'utf8');
+  const app = fs.readFileSync(path.join(root,'src/App.jsx'),'utf8');
+  assert.match(footer, /onNavigate/);
+  assert.match(app, /<Footer onNavigate=/);
+  const views = [...footer.matchAll(/navigate\('([^']+)'\)/g)].map(m=>m[1]);
+  assert.equal(views.length, 9, `expected 9 footer links, got ${views.length}`);
+  for (const v of views) assert.match(app, new RegExp(`currentView === '${v}'`), `view ${v} not rendered in App`);
+});
+test('auth modal closes on Escape and backdrop click', () => {
+  const auth = fs.readFileSync(path.join(root,'src/components/Modals/AuthModal.jsx'),'utf8');
+  assert.match(auth, /e\.key === 'Escape'/);
+  assert.match(auth, /e\.target === e\.currentTarget/);
+});
+test('navbar shrinks logo/buttons on mobile', () => {
+  const nav = fs.readFileSync(path.join(root,'src/components/Navbar.jsx'),'utf8');
+  assert.match(nav, /text-\[15px\] sm:text-lg/);
+  assert.match(nav, /w-8 h-8 sm:w-10 sm:h-10/);
+});

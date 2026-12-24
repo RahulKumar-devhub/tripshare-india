@@ -1,4 +1,5 @@
 const Event = require('../models/Event');
+const { escapeRegExp, asSearchTerm, literalRegex } = require('../utils/escapeRegExp');
 
 // GET /api/events  - public, with search/filter/sort via query params
 // ?search=&city=&category=&date=&sort=price_asc|price_desc|date|rating
@@ -7,15 +8,16 @@ const getEvents = async (req, res) => {
     const { search, city, category, date, sort, maxPrice, difficulty } = req.query;
     const query = {};
 
-    if (search) {
-      query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { city: { $regex: search, $options: 'i' } }
-      ];
+    if (asSearchTerm(search)) {
+      const searchRe = literalRegex(search);
+      query.$or = [{ title: searchRe }, { city: searchRe }];
     }
-    if (city) query.city = { $regex: `^${city}$`, $options: 'i' };
+    // Anchored exact match, but the value itself is literal text.
+    if (asSearchTerm(city)) query.city = { $regex: `^${escapeRegExp(asSearchTerm(city))}$`, $options: 'i' };
     if (category) query.category = category;
-    if (difficulty && difficulty !== 'all') query.difficulty = { $regex: `^${difficulty}$`, $options: 'i' };
+    if (asSearchTerm(difficulty) && difficulty !== 'all') {
+      query.difficulty = { $regex: `^${escapeRegExp(asSearchTerm(difficulty))}$`, $options: 'i' };
+    }
     if (maxPrice && !Number.isNaN(Number(maxPrice))) query.price = { $lte: Number(maxPrice) };
     if (date) {
       const start = new Date(date);

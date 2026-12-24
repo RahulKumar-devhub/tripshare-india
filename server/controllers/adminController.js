@@ -10,6 +10,7 @@ const Expense = require('../models/Expense');
 const Message = require('../models/Message');
 const ContactRequest = require('../models/ContactRequest');
 const { releaseSeatsForBooking } = require('./bookingController');
+const { escapeRegExp, asSearchTerm } = require('../utils/escapeRegExp');
 
 // Fields that must NEVER leave the server, even for admins.
 const SAFE_USER_SELECT = '-password -resetToken -resetTokenExpires';
@@ -164,8 +165,8 @@ const getUsers = async (req, res) => {
     const { search, role, page = 1, limit = 20 } = req.query;
     const query = {};
 
-    if (search && search.trim() !== '') {
-      const regex = new RegExp(search.trim(), 'i');
+    if (asSearchTerm(search)) {
+      const regex = new RegExp(escapeRegExp(asSearchTerm(search)), 'i');
       query.$or = [{ fullName: regex }, { email: regex }, { city: regex }];
     }
 
@@ -328,8 +329,8 @@ const getCustomers = async (req, res) => {
     const { search } = req.query;
     const { page, limit, skip } = pageParams(req);
     const query = {};
-    if (search && search.trim() !== '') {
-      const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (asSearchTerm(search)) {
+      const regex = new RegExp(escapeRegExp(asSearchTerm(search)), 'i');
       query.$or = [{ fullName: regex }, { email: regex }, { city: regex }, { phone: regex }];
     }
 

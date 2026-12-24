@@ -42,20 +42,61 @@ if (process.env.TRUST_PROXY) {
   app.set('trust proxy', 1);
 }
 
-// Security headers. CSP is disabled for now: this server also serves the
-// built React client, which uses inline styles and external images
-// (Unsplash) plus Razorpay checkout — a correct CSP needs a client audit
-// first, and a wrong one would blank the site. The other helmet headers
-// (nosniff, frameguard, HSTS, referrer-policy, no X-Powered-By) apply.
-// crossOriginResourcePolicy is relaxed so a separately-hosted frontend
-// (e.g. GitHub Pages/Vercel) can still load /uploads images from here.
+// Security headers (nosniff, frameguard, HSTS, referrer-policy, no
+// X-Powered-By). crossOriginResourcePolicy is relaxed so a
+// separately-hosted frontend (e.g. GitHub Pages/Vercel) can still load
+// /uploads images from here.
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: false, // set per-path below
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' }
   })
 );
+
+// Content-Security-Policy, split by what the response actually is:
+// - /api + /uploads are JSON/files, never HTML, so they get a locked-down
+//   policy (nothing may load or frame them).
+// - Everything else is the built React client this server also serves
+//   (see "Serve Frontend" below). Its policy allows exactly what the
+//   client uses: its own bundles, the inline hero-reveal script and
+//   React inline styles, Google Fonts, https images (Unsplash plus
+//   user-supplied trip/story/profile image URLs), Socket.io (ws/wss),
+//   and Razorpay Checkout (script + frame + API calls).
+const apiContentSecurityPolicy = helmet.contentSecurityPolicy({
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'none'"],
+    frameAncestors: ["'none'"],
+    baseUri: ["'none'"],
+    formAction: ["'none'"]
+  }
+});
+const clientContentSecurityPolicy = helmet.contentSecurityPolicy({
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+    styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+    imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+    // The production build bakes in VITE_API_URL (client/.env.production),
+    // so allow that API origin even when this server hosts the client
+    // under a different name.
+    connectSrc: ["'self'", 'ws:', 'wss:', 'https://*.razorpay.com', 'https://tripshare-india-api.onrender.com'],
+    frameSrc: ['https://checkout.razorpay.com', 'https://api.razorpay.com'],
+    workerSrc: ["'self'", 'blob:'],
+    manifestSrc: ["'self'"],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"]
+  }
+});
+app.use((req, res, next) => {
+  const isApiOrUpload = req.path.startsWith('/api') || req.path.startsWith('/uploads');
+  return (isApiOrUpload ? apiContentSecurityPolicy : clientContentSecurityPolicy)(req, res, next);
+});
 
 // CORS allowlist (CORS_ORIGINS env; defaults localhost + GitHub Pages).
 app.use(corsMiddleware());

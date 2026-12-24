@@ -99,9 +99,54 @@ const createExpense = async (req, res) => {
       other = 0,
       people = 1,
       note = ''
-    } = req.body;
+    } = req.body || {};
 
-    const parsedAmount = Number(amount) || (Number(hotel) + Number(food) + Number(transport) + Number(other));
+    if (!Array.isArray(participants)) {
+      return res.status(400).json({ success: false, message: 'Participants must be a list.' });
+    }
+
+    // Amounts are validated here so bad input is a clean 400: a negative
+    // amount used to reach Mongoose min:0 and return 500, and zero was
+    // silently accepted. Booleans/objects are not amounts.
+    const toAmount = (value) =>
+      typeof value === 'boolean' || (value !== null && typeof value === 'object')
+        ? NaN
+        : Number(value);
+
+    const legacyAmounts = { hotel, food, transport, other };
+    for (const [field, value] of Object.entries(legacyAmounts)) {
+      const parsed = toAmount(value);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return res.status(400).json({
+          success: false,
+          message: `Expense ${field} amount cannot be negative.`
+        });
+      }
+      legacyAmounts[field] = parsed;
+    }
+
+    for (const participant of participants) {
+      if (participant && participant.share !== undefined && participant.share !== null) {
+        const share = toAmount(participant.share);
+        if (!Number.isFinite(share) || share < 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Participant share cannot be negative.'
+          });
+        }
+      }
+    }
+
+    const hasAmount = amount !== undefined && amount !== null && amount !== '';
+    const parsedAmount = hasAmount
+      ? toAmount(amount)
+      : legacyAmounts.hotel + legacyAmounts.food + legacyAmounts.transport + legacyAmounts.other;
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Expense amount must be greater than 0.'
+      });
+    }
     const numPeople = Math.max(1, participants.length > 0 ? participants.length : Number(people) || 1);
     const perPerson = Math.round((parsedAmount / numPeople) * 100) / 100;
 
@@ -115,10 +160,10 @@ const createExpense = async (req, res) => {
       date: date ? new Date(date) : new Date(),
       participants: participants.length > 0 ? participants : [{ name: req.user.fullName, share: perPerson }],
       // legacy
-      hotel: Number(hotel),
-      food: Number(food),
-      transport: Number(transport),
-      other: Number(other),
+      hotel: legacyAmounts.hotel,
+      food: legacyAmounts.food,
+      transport: legacyAmounts.transport,
+      other: legacyAmounts.other,
       people: numPeople,
       note: note || description,
       total: parsedAmount,

@@ -1,9 +1,13 @@
 ﻿import React from 'react';
 import { Compass, ShieldCheck, Heart, MapPin, Users, BookOpen } from 'lucide-react';
 
-export default function Footer({ setActiveView }) {
+export default function Footer({ onNavigate, setActiveView }) {
+  // App.jsx passes onNavigate (same prop Navbar/pages use); setActiveView
+  // is accepted as a fallback so a prop-name mismatch can never again
+  // silently kill every footer link.
+  const go = onNavigate || setActiveView;
   const navigate = (view) => {
-    setActiveView(view);
+    if (go) go(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -85,7 +89,7 @@ export default function Footer({ setActiveView }) {
                 </button>
               </li>
               <li>
-                <button onClick={() => navigate('buddy')} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.88rem', cursor: 'pointer', textAlign: 'left' }}>
+                <button onClick={() => navigate('buddies')} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.88rem', cursor: 'pointer', textAlign: 'left' }}>
                   Find Travel Buddy
                 </button>
               </li>

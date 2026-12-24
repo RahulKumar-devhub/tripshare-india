@@ -1,5 +1,6 @@
 ﻿const TravelStory = require('../models/TravelStory');
 const Notification = require('../models/Notification');
+const { asSearchTerm, literalRegex } = require('../utils/escapeRegExp');
 
 // GET /api/stories - public - fetch stories with filters
 const getAllStories = async (req, res) => {
@@ -7,14 +8,14 @@ const getAllStories = async (req, res) => {
     const { destination, tag, search } = req.query;
     const query = {};
 
-    if (destination) {
-      query.destination = { $regex: destination.trim(), $options: 'i' };
+    if (asSearchTerm(destination)) {
+      query.destination = literalRegex(destination);
     }
     if (tag) {
       query.tags = tag;
     }
-    if (search) {
-      const searchRe = { $regex: search.trim(), $options: 'i' };
+    if (asSearchTerm(search)) {
+      const searchRe = literalRegex(search);
       query.$or = [{ title: searchRe }, { destination: searchRe }, { content: searchRe }, { excerpt: searchRe }];
     }
 
@@ -53,6 +54,12 @@ const createStory = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Title, destination, and content are required.' });
     }
 
+    const hasBudgetSpent = budgetSpent !== undefined && budgetSpent !== null && budgetSpent !== '';
+    const parsedBudgetSpent = hasBudgetSpent ? Number(budgetSpent) : 10000;
+    if (!Number.isFinite(parsedBudgetSpent) || parsedBudgetSpent < 0) {
+      return res.status(400).json({ success: false, message: 'Budget spent cannot be negative.' });
+    }
+
     const defaultImage = 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=80';
 
     const story = await TravelStory.create({
@@ -63,7 +70,7 @@ const createStory = async (req, res) => {
       excerpt: excerpt || content.slice(0, 180) + '...',
       content,
       tripDuration: tripDuration || '4 Days',
-      budgetSpent: budgetSpent ? Number(budgetSpent) : 10000,
+      budgetSpent: parsedBudgetSpent,
       travelStyle: travelStyle || 'Adventure',
       tags: Array.isArray(tags) ? tags : []
     });

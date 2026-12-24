@@ -1,10 +1,12 @@
 const Stay = require('../models/Stay');
+const { asSearchTerm, literalRegex } = require('../utils/escapeRegExp');
 
 // GET /api/stays - fetch stays with rich filters and sorting
 const getAllStays = async (req, res) => {
   try {
     const {
       destination,
+      search,
       propertyType,
       minPrice,
       maxPrice,
@@ -17,14 +19,21 @@ const getAllStays = async (req, res) => {
 
     const query = {};
 
-    if (destination && destination.trim() !== '') {
-      const destRegex = new RegExp(destination.trim(), 'i');
-      query.$or = [
-        { destination: destRegex },
-        { city: destRegex },
-        { state: destRegex },
-        { name: destRegex }
-      ];
+    // Accept both destination= and its search= alias; when both are
+    // given, a stay must match both terms.
+    const terms = [asSearchTerm(destination), asSearchTerm(search)].filter(Boolean);
+    if (terms.length > 0) {
+      query.$and = terms.map((term) => {
+        const termRegex = literalRegex(term);
+        return {
+          $or: [
+            { destination: termRegex },
+            { city: termRegex },
+            { state: termRegex },
+            { name: termRegex }
+          ]
+        };
+      });
     }
 
     if (propertyType && propertyType !== 'all') {

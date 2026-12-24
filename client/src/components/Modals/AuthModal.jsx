@@ -55,6 +55,16 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
     }
   }, [isOpen, initialResetToken, initialResetEmail]);
 
+  // Escape closes the modal (backdrop click handled on the backdrop div).
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   // Password strength logic
@@ -176,8 +186,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className={`modal-content ${tab === 'signup' ? 'max-w-xl' : 'max-w-md'} bg-[#0c111c] border border-white/15 p-6 sm:p-8 rounded-3xl shadow-2xl relative`}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div role="dialog" aria-modal="true" aria-label="Log in or create account" className={`modal-content ${tab === 'signup' ? 'max-w-xl' : 'max-w-md'} bg-[#0c111c] border border-white/15 p-6 sm:p-8 rounded-3xl shadow-2xl relative`}>
         {/* Header Tabs */}
         <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
           <div className="flex items-center gap-2 bg-white/5 p-1 rounded-xl border border-white/10">

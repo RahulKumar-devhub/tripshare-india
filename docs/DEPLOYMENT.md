@@ -5,9 +5,40 @@ Work top to bottom; each section says what **you (Rahul)** must do
 manually (accounts, keys, dashboard clicks) vs. what is already in
 the repo.
 
-## Architecture (recommended: one service)
+## Current live status (already deployed)
+
+- **Frontend:** https://rahulkumar-devhub.github.io/tripshare-india/
+  (GitHub Pages), built with `VITE_API_URL` from
+  `client/.env.production` pointing at the backend below.
+- **Backend:** https://tripshare-india-api.onrender.com (Render free
+  tier; health check `/api/health`). Free instances sleep when idle,
+  so the first request after sleep takes ~50 seconds to wake — the
+  app shows a "server waking up" banner meanwhile.
+- **Database:** MongoDB Atlas, **auto-seeded on first startup**
+  (123 destinations, 5 trips, 8 stays, 6 experiences, demo users,
+  admin) — no manual seed step was needed (Section 4).
+- **Realtime chat:** Socket.io on the same backend service.
+- **Photos:** local WebP files (hero + 123 destination photos).
+- **Not yet configured on the live service:** Razorpay keys (payments
+  run in clearly-labelled demo mode; the webhook endpoint is
+  implemented but inactive without keys + `RAZORPAY_WEBHOOK_SECRET`),
+  an OpenAI/Gemini key (AI planner runs the built-in offline
+  planner), and SMTP (password-reset email needs a Gmail App
+  Password, Section 7).
+
+The sections below remain the checklist for reproducing or changing
+this setup; steps already done for the live deployment are marked.
+
+## Architecture (live: split; `render.yaml`: one service)
 
 ```
+LIVE today:
+  GitHub Pages (frontend) --VITE_API_URL--> Render free service
+  rahulkumar-devhub.github.io/tripshare-india/   tripshare-india-api.onrender.com
+                                                    ├── Express /api/* + Socket.io chat
+                                                    └── MongoDB Atlas (auto-seeded)
+
+render.yaml Blueprint (alternative, one service):
 GitHub repo
    └── Render web service (render.yaml)
          ├── build: client (Vite) -> client/dist, then server deps
@@ -16,12 +47,25 @@ GitHub repo
 Optional split: Vercel/Netlify hosts client/, proxying /api to Render.
 ```
 
-The single-service Render deploy is recommended: the Express app
-(`server/app.js`, started by `server/server.js`) serves `client/dist`
-with an SPA fallback, and the client calls the relative path `/api`,
-so everything works same-origin. Cross-origin API access is restricted
+> ⚠️ **Service-name mismatch:** `render.yaml` names its Blueprint
+> service `tripshare-india`, but the live Render service is
+> `tripshare-india-api` (https://tripshare-india-api.onrender.com).
+> Applying the Blueprint as-is would create a new, differently-named
+> service with a different URL. Before using it, rename the service
+> in `render.yaml` (or in the Render dashboard) to match, and keep
+> `VITE_API_URL` (`client/.env.production`), `CORS_ORIGINS`,
+> `APP_URL` and the Razorpay webhook URL in sync with whichever URL
+> is real.
+
+In the live split deploy, the GitHub Pages build reads
+`VITE_API_URL=https://tripshare-india-api.onrender.com` from
+`client/.env.production`, and cross-origin API access is restricted
 by the `CORS_ORIGINS` allowlist (Section 5) — there is no wildcard.
-The Vercel/Netlify configs exist only if you want the frontend on a
+The one-service Blueprint also works: the Express app
+(`server/app.js`, started by `server/server.js`) serves `client/dist`
+with an SPA fallback, and with `VITE_API_URL` unset the client calls
+the relative path `/api`, so everything works same-origin. The
+Vercel/Netlify configs exist only if you want the frontend on a
 CDN separately (Section 6).
 
 **Honest split of work:** everything in code/config below is already
@@ -34,7 +78,10 @@ KYC in your name.
 
 | File | Purpose |
 |---|---|
-| `render.yaml` | Render Blueprint: web service with `rootDir: server`, build/start commands, `/api/health` health check, all env vars (`sync: false` = you fill them in the dashboard; no secrets in git) |
+| `render.yaml` | Render Blueprint: web service with `rootDir: server`, build/start commands, `/api/health` health check, all env vars (`sync: false` = you fill them in the dashboard; no secrets in git). **Note the name mismatch:** it declares service `tripshare-india`; the live service is `tripshare-india-api` (see Architecture) |
+| `client/.env.production` | `VITE_API_URL=https://tripshare-india-api.onrender.com` — points the GitHub Pages build at the live backend |
+| `server/seed/autoSeed.js` | Auto-seeds an empty DB on startup (123 destinations, 5 trips, 8 stays, 6 experiences) and ensures the admin account; opt out with `AUTO_SEED=false` |
+| `server/realtime/socket.js` | Socket.io realtime chat (JWT-authenticated), attached in `server/server.js` |
 | `server/test/` | Backend tests (`cd server && npm test`): auth, buddy flow, booking amount, Razorpay signature/webhook, admin authz, helmet/CORS/rate-limit, admin-password rules. Uses an in-memory MongoDB — no real DB/keys needed |
 | `client/vercel.json` | Optional Vercel frontend: `/api` + `/uploads` proxy rewrites, SPA fallback |
 | `client/netlify.toml` | Optional Netlify frontend: same proxies + SPA fallback |
@@ -43,9 +90,11 @@ KYC in your name.
 
 ---
 
-## 1. Push the repo to GitHub (you must do this)
+## 1. Push the repo to GitHub (done for the live deployment)
 
-Nothing can deploy until the code is on GitHub, and the GitHub
+The live repo is already on GitHub
+(https://github.com/RahulKumar-devhub/tripshare-india). For a fresh
+copy: nothing can deploy until the code is on GitHub, and the GitHub
 account/login is yours — this step cannot be done for you.
 
 1. Install GitHub CLI if needed: https://cli.github.com
@@ -93,47 +142,75 @@ account/login is yours — this step cannot be done for you.
    ```
    This full string is your `MONGO_URI`. Never commit it.
 
-## 3. Render backend + frontend (one service)
+## 3. Render backend (live service: `tripshare-india-api`)
+
+The live backend already runs at
+https://tripshare-india-api.onrender.com on Render's free tier. The
+steps below reproduce it (or the one-service Blueprint variant) from
+scratch. Remember the `render.yaml` service-name mismatch
+(`tripshare-india` in the Blueprint vs `tripshare-india-api` live) —
+align the name/URL before applying the Blueprint.
 
 1. Create a Render account: https://render.com (sign in with GitHub).
 2. **New → Blueprint** → select the `tripshare-india` repo. Render
-   reads `render.yaml` and proposes the `tripshare-india` web service
-   (`rootDir: server`; its build command compiles `../client` first,
-   then installs server deps, and `npm start` runs the API + client).
+   reads `render.yaml` and proposes a web service named
+   `tripshare-india` (`rootDir: server`; its build command compiles
+   `../client` first, then installs server deps, and `npm start` runs
+   the API + client). The live service is named
+   `tripshare-india-api` instead — rename in `render.yaml`/dashboard
+   so the URL matches `VITE_API_URL`, or update `VITE_API_URL`,
+   `CORS_ORIGINS`, `APP_URL` and the webhook URL to the new URL.
 3. When prompted, fill in every env var (Section 5 table). Minimum
    to boot: `MONGO_URI`, `JWT_SECRET`, `ADMIN_EMAIL`,
    `ADMIN_PASSWORD`, `APP_URL` (set after you see the service URL —
    you can edit it later and redeploy).
 4. Deploy. First build takes a few minutes (client build + install).
 5. Verify:
-   - `https://<your-service>.onrender.com/api/health` → JSON success.
-   - `https://<your-service>.onrender.com/` → the TripShare home page.
-6. Set `APP_URL=https://<your-service>.onrender.com` in
-   **Environment** settings if you didn't already, and append that
-   same origin to `CORS_ORIGINS`, then redeploy (password-reset
-   emails build their link from `APP_URL`).
+   - `https://<your-service>.onrender.com/api/health` → JSON success
+     (live: https://tripshare-india-api.onrender.com/api/health).
+   - The frontend loads and talks to the API (live:
+     https://rahulkumar-devhub.github.io/tripshare-india/; in the
+     one-service variant, `https://<your-service>.onrender.com/`
+     serves the home page itself).
+6. Set `APP_URL` to the public **frontend** URL in **Environment**
+   settings if you didn't already (live split deploy:
+   `https://rahulkumar-devhub.github.io/tripshare-india`; one-service:
+   `https://<your-service>.onrender.com`), make sure the frontend
+   origin is in `CORS_ORIGINS` (live:
+   `https://rahulkumar-devhub.github.io`), then redeploy
+   (password-reset emails build their link from `APP_URL`).
 
 Notes:
 
 - **Free tier sleeps** after inactivity; the first request after
-  sleep takes ~30–60s. Upgrade the plan for always-on.
+  sleep takes ~50s to wake. The frontend shows a "server waking up"
+  banner during this (and pings `/api/health` every 4 minutes while
+  the tab is visible). Upgrade the plan for always-on.
 - **Uploads are ephemeral** on Render: files in `server/uploads/`
   are lost on redeploy/restart. Fine for a demo; for real use move
   uploads to object storage (Cloudinary/S3) — not implemented yet.
 - `PORT` is injected by Render. Do not set it yourself.
 
-## 4. Seed the production database + create admin (you must run this)
+## 4. Seed the production database + create admin (auto-seeded)
 
-The deployed app starts with an empty database. Seeding inserts the
-123 destinations, stays, experiences, trips, demo users and the
-admin account.
+**No manual step is needed on a fresh database:** on startup the
+server auto-seeds an empty DB (`server/seed/autoSeed.js`, called from
+`server/server.js`) with 123 destinations, 5 trips, 8 stays,
+6 experiences, demo users and the admin account, and ensures the
+admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` on every start. This is
+how the live database was populated. Auto-seed is non-destructive
+(it only inserts into an empty destinations collection and never
+deletes); opt out with `AUTO_SEED=false`.
+
+The manual commands below are only for forcing a re-seed or rotating
+the admin password.
 
 > ⚠️ `npm run seed` **deletes all existing data** in the collections
 > it seeds. Run it once on a fresh production database, never again
 > on a database with real users.
 
-Easiest: run it from your own computer against Atlas (same
-`MONGO_URI` you put in Render):
+Manual re-seed (destructive — see warning above): run it from your
+own computer against Atlas (same `MONGO_URI` you put in Render):
 
 ```bash
 cd server
@@ -188,9 +265,10 @@ in `server/.env` (copy `server/.env.example`).
 | `ADMIN_CITY` | For seed | e.g. `Chandigarh` |
 | `CORS_ORIGINS` | Yes | Comma-separated **exact** origins allowed cross-origin, e.g. `https://<your-service>.onrender.com,https://rahulkumar-devhub.github.io`. No wildcard exists (old `CLIENT_ORIGIN=*` is ignored). Blank = defaults: localhost (any port) + `https://rahulkumar-devhub.github.io`. Same-origin use works regardless |
 | `TRUST_PROXY` | Yes on Render | `1` (blueprint sets it) so rate limiting sees the real client IP behind Render's proxy |
-| `APP_URL` | Yes | Public site URL for password-reset links, e.g. `https://tripshare-india.onrender.com` (or the Vercel/Netlify URL in split deploy) |
+| `APP_URL` | Yes | Public **frontend** URL for password-reset links. Live split deploy: `https://rahulkumar-devhub.github.io/tripshare-india`. One-service deploy: `https://<your-service>.onrender.com` |
+| `AUTO_SEED` | No | Unset/`true` = auto-seed an empty DB on startup (default, used live). `false` = skip startup seeding and admin-ensure |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | For reset emails | See Section 7. Blank = reset emails disabled (warning logged, token never exposed) |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | For real payments | See Section 8. Both keys blank = clearly-labelled demo payment mode (never `paid`) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | For real payments | See Section 8. Keys blank = clearly-labelled demo payment mode (never `paid`) — the current live state. Webhook is implemented but inactive until keys + webhook secret are set |
 | `OPENAI_API_KEY` (+ optional `OPENAI_MODEL`) | Optional | Live GPT itineraries; blank = offline planner |
 | `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) | Optional | Used only if no OpenAI key; blank = offline planner |
 
@@ -204,7 +282,7 @@ still runs on Render exactly as above.
 
 **Vercel:** New Project → import repo → **Root Directory = `client`**
 → Framework = Vite → deploy. Before/after, edit `client/vercel.json`
-and replace `tripshare-india.onrender.com` with your real Render URL.
+and replace the placeholder `tripshare-india.onrender.com` with your real Render URL (live: `tripshare-india-api.onrender.com`).
 
 **Netlify:** Add new site → import repo → **Base directory =
 `client`** (build/publish come from `client/netlify.toml`). Edit
@@ -217,15 +295,19 @@ Then on Render set:
 
 and redeploy the backend.
 
-**API-base env note:** `client/src/services/api.js` calls the
-relative path `/api` and reads **no** `VITE_*` variable, so setting
-`VITE_API_BASE_URL` in Vercel/Netlify currently does nothing — the
-proxy rewrites in `vercel.json` / `netlify.toml` are what route
-`/api/*` (and `/uploads/*`) to Render. An env-driven API base would
-need a small code change in `api.js`; it is intentionally not done
-here.
+**API-base env note:** `client/src/services/api.js` reads the
+build-time variable **`VITE_API_URL`** (backend origin, with or
+without a trailing `/api`) — this is how the live GitHub Pages build
+reaches the backend (`client/.env.production` sets it to
+`https://tripshare-india-api.onrender.com`). Note the name:
+`VITE_API_BASE_URL` does nothing. On Vercel/Netlify you can either
+set `VITE_API_URL` to the Render URL (and add the frontend origin to
+`CORS_ORIGINS` on Render), or leave it unset and let the proxy
+rewrites in `vercel.json` / `netlify.toml` route `/api/*` (and
+`/uploads/*`) to Render same-origin. With neither, the client falls
+back to the relative `/api` path.
 
-## 7. SMTP for password-reset email (Gmail App Password)
+## 7. SMTP for password-reset email (Gmail App Password — not yet configured live)
 
 1. On the Google account you will send from, enable **2-Step
    Verification** (Google Account → Security).
@@ -250,7 +332,8 @@ this up before sharing the site.
 
 ## 8. Razorpay payments (demo vs. real) + webhook status
 
-- **Demo mode (default):** both Razorpay vars blank. Checkout is
+- **Demo mode (default, and the current live state):** Razorpay vars
+  blank on the live service. Checkout is
   clearly labelled demo, orders get `demo_...` ids, payments are
   marked `demo` (never `paid`), and **no real money moves**. Safe
   for portfolio/demo use.
@@ -270,11 +353,14 @@ this up before sharing the site.
   (`rzp_live_...`). The key secret must only ever live in Render
   env / local `.env` — never in git, never in the frontend (the API
   exposes only the public key id via `GET /api/payments/config`).
-- **Webhook:** endpoint exists at `POST /api/payments/webhook`
-  (HMAC signature verified with `RAZORPAY_WEBHOOK_SECRET`; refunds:
-  admin-only `POST /api/admin/payments/:id/refund`). In Razorpay
-  dashboard → Settings → Webhooks, add
-  `https://<your-service>.onrender.com/api/payments/webhook`, events
+- **Webhook:** implemented at `POST /api/payments/webhook`
+  (HMAC signature verified over the raw body with
+  `RAZORPAY_WEBHOOK_SECRET`, applied idempotently; refunds:
+  admin-only `POST /api/admin/payments/:id/refund`). It is inactive
+  on the live service until Razorpay keys + the webhook secret are
+  configured. In Razorpay dashboard → Settings → Webhooks, add
+  `https://tripshare-india-api.onrender.com/api/payments/webhook`
+  (or your service URL), events
   `payment.captured`, `payment.failed`, `order.paid`, set the same
   secret in Render env `RAZORPAY_WEBHOOK_SECRET`, redeploy. This
   confirms bookings even if the user closes the tab after paying.
@@ -283,7 +369,8 @@ this up before sharing the site.
 
 - No key → built-in **offline planner** (rule-based itineraries for
   major Indian destinations). The feature works; answers are
-  templated.
+  templated. **This is the current live state** (no GPT/Gemini key
+  configured).
 - `OPENAI_API_KEY` set → live GPT itineraries/chat
   (`OPENAI_MODEL` optional, default `gpt-4o-mini`). Get a key at
   https://platform.openai.com/api-keys and set a usage limit —
@@ -331,7 +418,11 @@ this up before sharing the site.
 
 ## 12. Known production limitations (honest list)
 
-- Render free tier: cold starts after sleep; ephemeral uploads.
+- Render free tier: sleeps when idle (~50s wake, shown with a
+  "server waking up" banner in the app); ephemeral uploads.
+- Live payments are demo mode and the live AI planner is the offline
+  planner until Razorpay / OpenAI / Gemini keys are configured;
+  password-reset email needs SMTP with a Gmail App Password.
 - JWT is stored in browser `localStorage` (standard for this app;
   be aware of the XSS trade-off).
 - Seeded demo content (users/trips/stories) is sample data — remove
