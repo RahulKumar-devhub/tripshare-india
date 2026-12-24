@@ -9,7 +9,7 @@
     "dev": "nodemon server.js",
     "seed": "node seed/seed.js",
     "create-admin": "node seed/createAdmin.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -22,11 +22,13 @@
     "mongoose": "^8.5.0",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^11.1.0",
-    "razorpay": "^2.9.9"
+    "razorpay": "^2.9.9",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.4",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2"
   }
 }

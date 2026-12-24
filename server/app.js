@@ -100,6 +100,45 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/ai', aiRoutes);
 
+// API index: what lives where. Auth = "Authorization: Bearer <JWT>"
+// from POST /api/auth/login|signup unless marked public/admin.
+app.get('/api', (req, res) =>
+  res.json({
+    success: true,
+    name: 'TripShare India API',
+    version: '1.0.0',
+    health: 'GET /api/health',
+    realtime: {
+      transport: 'Socket.io (same origin, path /socket.io)',
+      auth: 'handshake auth: { token: <JWT> }',
+      events: {
+        'message:new': 'server -> recipient+sender when a message is sent via POST /api/messages',
+        'messages:read': 'server -> sender when the recipient reads the thread',
+        typing: 'client -> server { recipientId, isTyping }; relayed to accepted buddies only'
+      }
+    },
+    routes: [
+      { path: '/api/auth', methods: 'POST /signup, POST /login, GET /me, POST /forgot-password, POST /reset-password', auth: 'public (GET /me needs JWT)' },
+      { path: '/api/destinations', methods: 'GET /, GET /:slug', auth: 'public' },
+      { path: '/api/stays', methods: 'GET /, GET /:id', auth: 'public (writes admin)' },
+      { path: '/api/events', methods: 'GET /, GET /:id', auth: 'public (writes admin)', note: 'experiences' },
+      { path: '/api/trips', methods: 'GET /, GET /:id, POST /, PUT /:id, DELETE /:id, POST /:id/join, POST /:id/leave, GET /my*', auth: 'JWT for writes/my' },
+      { path: '/api/buddies', methods: 'POST /match, POST /connect, GET /requests, PUT /requests/:id, GET /connected, GET /status/:userId', auth: 'JWT' },
+      { path: '/api/messages', methods: 'GET /conversations, GET /thread/:userId, GET /unread-count, POST /, PUT /read/:senderId', auth: 'JWT, accepted buddies only' },
+      { path: '/api/notifications', methods: 'GET /, PUT /:id/read, PUT /read-all', auth: 'JWT' },
+      { path: '/api/users', methods: 'GET /profile/:id, PUT /profile, GET|POST /saved, saved-trips, favourites', auth: 'JWT (profile view public)' },
+      { path: '/api/bookings', methods: 'POST /, GET /my, GET /detail/:id, PUT|POST /:id/cancel', auth: 'JWT' },
+      { path: '/api/payments', methods: 'GET /config, POST /create-order, POST /verify, POST /demo-confirm, GET /my', auth: 'JWT (config public)' },
+      { path: '/api/expenses', methods: 'POST /, GET /my, GET /trip/:tripId, DELETE /:id', auth: 'JWT' },
+      { path: '/api/stories', methods: 'GET /, GET /:id, POST /, POST /:id/like, POST /:id/comments', auth: 'JWT for writes' },
+      { path: '/api/invitations', methods: 'POST /, GET /my, PUT /:id/respond', auth: 'JWT' },
+      { path: '/api/contact', methods: 'POST /, GET /my, PUT /:id', auth: 'JWT' },
+      { path: '/api/ai', methods: 'POST /plan, POST /chat', auth: 'public, rate-limited' },
+      { path: '/api/admin', methods: 'GET /stats, /metrics, /analytics, /users, /bookings, /payments, /trips, /messages, ...', auth: 'admin JWT' }
+    ]
+  })
+);
+
 // Health check
 app.get('/api/health', (req, res) =>
   res.json({

@@ -39,6 +39,8 @@ export default function Home({
   const [globeVisible, setGlobeVisible] = useState(false);
   useEffect(() => {
     const el = globeRef.current;
+    // Skip heavy 3D globe on small screens / data-saver (photo hero remains).
+    if (window.innerWidth < 768 || navigator.connection?.saveData) return undefined;
     if (!el || typeof IntersectionObserver === 'undefined') { setGlobeVisible(true); return undefined; }
     const io = new IntersectionObserver(
       (entries) => { if (entries.some((e) => e.isIntersecting)) { setGlobeVisible(true); io.disconnect(); } },
@@ -124,7 +126,7 @@ export default function Home({
       {/* HERO: big photo, strong overlay, white headline (approved design) */}
       <section className="ts-on-photo relative overflow-hidden">
         <img
-          src="hero.jpg"
+          src="hero.webp"
           alt="Himalayan mountains"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -256,7 +258,7 @@ export default function Home({
           <p className="text-sm text-[#5B6575] mb-6">Tap a route or destination on the globe to set your search.</p>
           <div ref={globeRef} className="bg-white border border-[#E8ECF2] rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(20,24,31,0.08)]">
             {globeVisible ? (
-              <Suspense fallback={<div className="h-[540px] sm:h-[620px] lg:h-[680px] flex items-center justify-center text-sm text-[#5B6575]">Loading travel globe…</div>}>
+              <Suspense fallback={<div className="h-[540px] sm:h-[620px] lg:h-[680px] flex items-center justify-center text-sm text-[#5B6575]"><span className="px-6 text-center">Live Travel Network — badi screen par 3D globe dikhega. Neeche destinations explore karo.</span></div>}>
                 <ThreeHeroGlobe
                   onSelectRoute={handleSelectRouteFromGlobe}
                   onSelectDestination={handleSelectDestinationFromGlobe}

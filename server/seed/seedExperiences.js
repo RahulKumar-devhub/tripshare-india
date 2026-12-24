@@ -1,8 +1,9 @@
 const Event = require('../models/Event');
 
-const seedExperiences = async (adminUser) => {
+// Raw seed data (no DB access), so callers can dedupe/insert selectively.
+function getExperiences(adminUser) {
   const adminId = adminUser ? adminUser._id : null;
-  const experiences = [
+  return [
     {
       title: 'Hampta Pass & Chandratal High-Altitude Alpine Trek',
       description: 'The dramatic crossover trek from lush green valleys of Kullu to the stark barren moonscape of Lahaul and Spiti. Cross Hampta Pass at 14,035 ft, traverse glacial moraines, and pitch tents beside the crescent moon-shaped Chandratal lake.',
@@ -274,10 +275,26 @@ const seedExperiences = async (adminUser) => {
     }
   ];
 
-  await Event.deleteMany({});
-  const inserted = await Event.insertMany(experiences);
-  console.log(`Seeded ${inserted.length} rich travel experiences successfully.`);
-  return inserted;
+}
+
+/**
+ * Insert seed experiences that are not already present (matched by title;
+ * Event has no unique slug). Never deletes existing events unless
+ * { wipe: true } (CLI seed only). Returns seed experiences in data order.
+ */
+const seedExperiences = async (adminUser, { wipe = false } = {}) => {
+  const experiences = getExperiences(adminUser);
+  if (wipe) await Event.deleteMany({});
+  const existing = await Event.find({ title: { $in: experiences.map((d) => d.title) } });
+  const existingTitles = new Set(existing.map((d) => d.title));
+  const missing = experiences.filter((d) => !existingTitles.has(d.title));
+  const inserted = missing.length ? await Event.insertMany(missing) : [];
+  console.log(
+    `Experiences: ${inserted.length} inserted, ${existing.length} already present (${experiences.length} seed experiences total).`
+  );
+  const byTitle = new Map([...existing, ...inserted].map((d) => [d.title, d]));
+  return experiences.map((d) => byTitle.get(d.title));
 };
 
+seedExperiences.getExperiences = getExperiences;
 module.exports = seedExperiences;

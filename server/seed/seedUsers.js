@@ -6,12 +6,14 @@ const {
   writeLocalCredentials
 } = require('../utils/credentials');
 
-async function getUsers() {
+async function getUsers({ adminCredentials = null } = {}) {
   // No hardcoded passwords. Admin comes from ADMIN_EMAIL/ADMIN_PASSWORD;
   // in local dev a strong random one is generated (printed once + written
   // to the gitignored server/.admin-credentials.local.txt). In production
-  // ADMIN_PASSWORD must be set or this throws.
-  const admin = resolveAdminCredentials({ deferWrite: true });
+  // ADMIN_PASSWORD must be set or this throws — unless the caller passes
+  // pre-resolved adminCredentials (auto-seed does this so content can seed
+  // even before ADMIN_PASSWORD is configured; see seed/autoSeed.js).
+  const admin = adminCredentials || resolveAdminCredentials({ deferWrite: true });
   const adminPasswordHash = await bcrypt.hash(admin.password, 10);
   // Placeholder only — every demo user below gets its OWN random password
   // assigned after the array is built (see bottom of this function).
@@ -191,14 +193,14 @@ async function getUsers() {
     user.password = await bcrypt.hash(demoPassword, 10);
     credentialLines.push(`${user.email}  ${demoPassword}`);
   }
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
     const file = writeLocalCredentials(credentialLines);
     console.log(
       `[credentials] Admin + demo seed credentials written to ${file} (gitignored).`
     );
   } else {
     console.log(
-      '[credentials] Production seed: demo user passwords generated and discarded (demo logins disabled).'
+      '[credentials] Demo user passwords generated and discarded (demo logins disabled; production/test seed).'
     );
   }
 

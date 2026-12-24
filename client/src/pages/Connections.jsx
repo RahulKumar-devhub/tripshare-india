@@ -4,7 +4,8 @@ import {
   Sparkles, ShieldCheck, ArrowRight, UserPlus, Search, 
   Circle, Smile, RefreshCw
 } from 'lucide-react';
-import { buddiesAPI, messagesAPI, formatDate, imageUrl } from '../services/api';
+import { buddiesAPI, messagesAPI, formatDate, imageUrl, getApiBase, getToken } from '../services/api';
+import { io } from 'socket.io-client';
 import { useAuth } from '../context/AuthContext';
 
 export default function Connections({ initialActiveTab = 'messages', onOpenProfile }) {
@@ -76,8 +77,16 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
         inFlight = false;
       }
     };
-    const id = setInterval(poll, 5000);
-    return () => { cancelled = true; clearInterval(id); };
+    const id = setInterval(poll, 2000);
+    // Real-time: Socket.io pushes new messages instantly; polling stays as fallback.
+    let socket;
+    try {
+      const origin = getApiBase().replace(/\/api$/, '');
+      socket = io(origin || undefined, { auth: { token: getToken() }, transports: ['websocket', 'polling'] });
+      socket.on('message:new', () => poll());
+      socket.on('messages:read', () => poll());
+    } catch { /* polling fallback */ }
+    return () => { cancelled = true; clearInterval(id); socket?.disconnect(); };
   }, [isAuthenticated, activeTab, activeChatUser]);
 
   const loadAllData = async () => {

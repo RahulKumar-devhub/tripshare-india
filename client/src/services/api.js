@@ -40,6 +40,20 @@ export const getApiBase = () =>
 let demoMode = !import.meta.env.DEV && !isApiConfigured();
 export const isDemoMode = () => demoMode;
 export const DEMO_MODE_EVENT = 'tripshare:demo-mode';
+export const WAKING_EVENT = 'tripshare:server-waking';
+let wakingCount = 0;
+const setWaking = (on) => {
+  wakingCount = Math.max(0, wakingCount + (on ? 1 : -1));
+  try { window.dispatchEvent(new CustomEvent(WAKING_EVENT, { detail: { waking: wakingCount > 0 } })); } catch {}
+};
+// Keep-alive: ping health every 4 min while tab visible (free tier sleeps ~15 min idle).
+if (typeof window !== 'undefined') {
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && isApiConfigured()) {
+      fetch(`${getApiBase()}/health`).catch(() => {});
+    }
+  }, 4 * 60 * 1000);
+}
 const setDemoMode = (next) => {
   if (demoMode === next) return;
   demoMode = next;
@@ -61,6 +75,9 @@ export async function request(path, { method = 'GET', body, isForm = false } = {
   if (!isForm && body) headers['Content-Type'] = 'application/json';
 
   let res;
+  const wakeTimer = setTimeout(() => setWaking(true), 2500);
+  let woke = false;
+  const clearWake = () => { clearTimeout(wakeTimer); if (!woke) { /* timer may have fired */ } setWaking(false); };
   try {
     res = await fetch(`${getApiBase()}${path}`, {
       method,
@@ -68,10 +85,12 @@ export async function request(path, { method = 'GET', body, isForm = false } = {
       body: isForm ? body : body ? JSON.stringify(body) : undefined,
       // Never let a sleeping/absent backend hang the UI (or a poll) forever.
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-        ? AbortSignal.timeout(12000)
+        ? AbortSignal.timeout(65000)
         : undefined
     });
+    clearWake();
   } catch {
+    clearWake();
     // Network error / timeout / CORS: backend unreachable -> demo fallback.
     setDemoMode(true);
     throw new Error('Demo mode: the TripShare backend is not connected, so sample data is shown.');

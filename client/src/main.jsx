@@ -9,7 +9,7 @@ document.addEventListener('error', (e) => {
   const t = e.target;
   if (t && t.tagName === 'IMG' && !t.dataset.fallbackApplied) {
     t.dataset.fallbackApplied = '1';
-    t.src = "hero.jpg";
+    t.src = "hero.webp";
   }
 }, true);
 

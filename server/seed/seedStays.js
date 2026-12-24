@@ -1,7 +1,8 @@
 const Stay = require('../models/Stay');
 
-const seedStays = async () => {
-  const staysData = [
+// Raw seed data (no DB access), so callers can dedupe/insert selectively.
+function getStays() {
+  return [
     {
       name: 'The Whispering Pines Alpine Chalet',
       slug: 'whispering-pines-manali',
@@ -357,10 +358,26 @@ const seedStays = async () => {
     }
   ];
 
-  await Stay.deleteMany({});
-  const inserted = await Stay.insertMany(staysData);
-  console.log(`Seeded ${inserted.length} stays successfully.`);
-  return inserted;
+}
+
+/**
+ * Insert seed stays that are not already present (matched by slug).
+ * Never deletes existing stays unless { wipe: true } (CLI seed only).
+ * Returns the seed stays in data order (existing + newly inserted).
+ */
+const seedStays = async ({ wipe = false } = {}) => {
+  const staysData = getStays();
+  if (wipe) await Stay.deleteMany({});
+  const existing = await Stay.find({ slug: { $in: staysData.map((d) => d.slug) } });
+  const existingSlugs = new Set(existing.map((d) => d.slug));
+  const missing = staysData.filter((d) => !existingSlugs.has(d.slug));
+  const inserted = missing.length ? await Stay.insertMany(missing) : [];
+  console.log(
+    `Stays: ${inserted.length} inserted, ${existing.length} already present (${staysData.length} seed stays total).`
+  );
+  const bySlug = new Map([...existing, ...inserted].map((d) => [d.slug, d]));
+  return staysData.map((d) => bySlug.get(d.slug));
 };
 
+seedStays.getStays = getStays;
 module.exports = seedStays;

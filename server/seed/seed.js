@@ -1,3 +1,18 @@
+/**
+ * Seed data loader.
+ *
+ * CLI (`npm run seed`): connects, WIPES the collections below, reseeds,
+ * disconnects. That destructive behaviour is CLI-only.
+ *
+ * seedDatabase({ wipe: false }) — used by auto-seed on server startup
+ * (seed/autoSeed.js): inserts only what is missing (users by email,
+ * destinations/stays by slug, experiences/trips by title, sample
+ * buddy/message/booking/expense/story/notification rows only into empty
+ * collections) and NEVER deletes existing data. Safe to re-run.
+ * Destinations are inserted LAST: auto-seed triggers on an empty
+ * destinations collection, so they act as the "seed completed" marker —
+ * if an earlier step fails, the next startup retries the whole seed.
+ */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
@@ -26,47 +41,76 @@ const daysFromNow = (n) => {
   return d;
 };
 
-const run = async () => {
-  await connectDB();
-  console.log('Clearing database collections for clean seed...');
-  await Promise.all([
-    User.deleteMany({}),
-    Trip.deleteMany({}),
-    Destination.deleteMany({}),
-    Stay.deleteMany({}),
-    Event.deleteMany({}),
-    Booking.deleteMany({}),
-    Expense.deleteMany({}),
-    BuddyRequest.deleteMany({}),
-    TravelStory.deleteMany({}),
-    Notification.deleteMany({}),
-    Message.deleteMany({})
-  ]);
+// Insert sample rows only into an empty collection (never duplicates,
+// never touches real user data). Returns how many were inserted.
+async function insertIfEmpty(Model, data, label) {
+  const existing = await Model.countDocuments();
+  if (existing > 0) {
+    console.log(`${label}: skipped, collection already has ${existing} document(s).`);
+    return 0;
+  }
+  await Model.insertMany(data);
+  console.log(`${label}: inserted ${data.length}.`);
+  return data.length;
+}
 
-  // 1. Seed Users
-  const usersData = await getUsers();
-  const createdUsers = await User.insertMany(usersData);
-  console.log(`Successfully seeded ${createdUsers.length} verified traveler profiles.`);
+async function seedDatabase({ wipe = false, adminCredentials = null } = {}) {
+  if (wipe) {
+    console.log('Clearing database collections for clean seed...');
+    await Promise.all([
+      User.deleteMany({}),
+      Trip.deleteMany({}),
+      Destination.deleteMany({}),
+      Stay.deleteMany({}),
+      Event.deleteMany({}),
+      Booking.deleteMany({}),
+      Expense.deleteMany({}),
+      BuddyRequest.deleteMany({}),
+      TravelStory.deleteMany({}),
+      Notification.deleteMany({}),
+      Message.deleteMany({})
+    ]);
+  }
+
+  // 1. Seed Users (find-or-create by email; existing accounts, including
+  // a real admin or signed-up users, are reused untouched)
+  const usersData = await getUsers({ adminCredentials });
+  const createdUsers = [];
+  let insertedUsers = 0;
+  for (const userData of usersData) {
+    const existing = await User.findOne({ email: userData.email });
+    if (existing) {
+      createdUsers.push(existing);
+    } else {
+      createdUsers.push(await User.create(userData));
+      insertedUsers += 1;
+    }
+  }
+  console.log(
+    `Users: ${insertedUsers} inserted, ${createdUsers.length - insertedUsers} already present (${createdUsers.length} seed profiles total).`
+  );
 
   const [admin, arjun, riya, vikram, ananya, kabir, meera, rohan] = createdUsers;
 
-  // 2. Seed Destinations
-  const destinationsData = getDestinations();
-  const createdDestinations = await Destination.insertMany(destinationsData);
-  console.log(`Successfully seeded ${createdDestinations.length} iconic Indian destinations.`);
-
-  // 3. Seed Stays
+  // 2. Seed Stays (missing slugs only)
   const createdStays = await seedStays();
 
-  // 4. Seed Experiences
+  // 3. Seed Experiences (missing titles only)
   const createdExperiences = await seedExperiences(admin);
 
-  // 5. Seed Trips
+  // 4. Seed Trips (missing titles only)
   const tripsData = getTrips(createdUsers, daysFromNow);
-  const createdTrips = await Trip.insertMany(tripsData);
-  console.log(`Successfully seeded ${createdTrips.length} active Indian trips.`);
+  const existingTrips = await Trip.find({ title: { $in: tripsData.map((t) => t.title) } });
+  const existingTripTitles = new Set(existingTrips.map((t) => t.title));
+  const missingTrips = tripsData.filter((t) => !existingTripTitles.has(t.title));
+  const insertedTrips = missingTrips.length ? await Trip.insertMany(missingTrips) : [];
+  const tripsByTitle = new Map([...existingTrips, ...insertedTrips].map((t) => [t.title, t]));
+  const createdTrips = tripsData.map((t) => tripsByTitle.get(t.title));
+  console.log(
+    `Trips: ${insertedTrips.length} inserted, ${existingTrips.length} already present (${createdTrips.length} seed trips total).`
+  );
 
-  // 6. Seed Buddy Requests
+  // 5. Seed Buddy Requests
   const buddyRequestsData = [
     {
       fromUser: arjun._id,
@@ -104,10 +148,9 @@ const run = async () => {
       status: 'accepted'
     }
   ];
-  await BuddyRequest.insertMany(buddyRequestsData);
-  console.log('Successfully seeded buddy connections.');
+  await insertIfEmpty(BuddyRequest, buddyRequestsData, 'Buddy connections');
 
-  // 7. Seed Sample Persistent Messages between connected buddies
+  // 6. Seed Sample Persistent Messages between connected buddies
   const sampleMessages = [
     {
       sender: meera._id,
@@ -138,10 +181,9 @@ const run = async () => {
       createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000)
     }
   ];
-  await Message.insertMany(sampleMessages);
-  console.log('Successfully seeded persistent travel chat messages.');
+  await insertIfEmpty(Message, sampleMessages, 'Sample chat messages');
 
-  // 8. Seed Sample Bookings
+  // 7. Seed Sample Bookings
   const sampleBookings = [
     {
       bookingReference: 'TSI-782914',
@@ -220,10 +262,9 @@ const run = async () => {
       status: 'confirmed'
     }
   ];
-  await Booking.insertMany(sampleBookings);
-  console.log('Successfully seeded real multi-step bookings.');
+  await insertIfEmpty(Booking, sampleBookings, 'Sample bookings');
 
-  // 9. Seed Sample Group Expenses & Splits
+  // 8. Seed Sample Group Expenses & Splits
   const sampleTrip = createdTrips[0];
   const sampleExpenses = [
     {
@@ -278,10 +319,9 @@ const run = async () => {
       perPerson: 1200
     }
   ];
-  await Expense.insertMany(sampleExpenses);
-  console.log('Successfully seeded group expenses and split records.');
+  await insertIfEmpty(Expense, sampleExpenses, 'Sample group expenses');
 
-  // 10. Seed Travel Stories
+  // 9. Seed Travel Stories
   const storiesData = [
     {
       author: arjun._id,
@@ -329,11 +369,10 @@ const run = async () => {
       tags: ['meghalaya', 'nongriat', 'rootbridges', 'rainforest']
     }
   ];
-  await TravelStory.insertMany(storiesData);
-  console.log('Successfully seeded community travel stories.');
+  await insertIfEmpty(TravelStory, storiesData, 'Travel stories');
 
-  // 11. Seed In-App Notifications
-  await Notification.create([
+  // 10. Seed In-App Notifications
+  await insertIfEmpty(Notification, [
     {
       user: admin._id,
       sender: meera._id,
@@ -357,15 +396,45 @@ const run = async () => {
       message: 'Your booking for Hampta Pass Alpine Trek is confirmed. Download your voucher.',
       link: '/bookings'
     }
-  ]);
-  console.log('Successfully seeded notifications.');
+  ], 'Notifications');
 
-  console.log('TripShare India Seed completed with 100% database persistence!');
-  await mongoose.connection.close();
-  process.exit(0);
-};
+  // Last: destinations (missing slugs only). Inserted last on purpose —
+  // see header: an empty destinations collection is the auto-seed trigger,
+  // so a failure above is retried on the next startup.
+  const destinationsData = getDestinations();
+  const existingDestinations = await Destination.find({
+    slug: { $in: destinationsData.map((d) => d.slug) }
+  }).select('slug');
+  const existingSlugs = new Set(existingDestinations.map((d) => d.slug));
+  const missingDestinations = destinationsData.filter((d) => !existingSlugs.has(d.slug));
+  if (missingDestinations.length) await Destination.insertMany(missingDestinations);
+  console.log(
+    `Destinations: ${missingDestinations.length} inserted, ${existingDestinations.length} already present (${destinationsData.length} seed destinations total).`
+  );
 
-run().catch((err) => {
-  console.error('Seed error:', err);
-  process.exit(1);
-});
+  const summary = {
+    users: createdUsers.length,
+    destinations: destinationsData.length,
+    stays: createdStays.length,
+    experiences: createdExperiences.length,
+    trips: createdTrips.length
+  };
+  console.log('TripShare India seed completed:', summary);
+  return summary;
+}
+
+if (require.main === module) {
+  (async () => {
+    await connectDB();
+    try {
+      await seedDatabase({ wipe: true });
+    } finally {
+      await mongoose.connection.close();
+    }
+  })().catch((err) => {
+    console.error('Seed error:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { seedDatabase };

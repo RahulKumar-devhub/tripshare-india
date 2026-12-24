@@ -2,6 +2,23 @@ import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import { WAKING_EVENT } from './services/api';
+
+const WakingBanner = () => {
+  const [waking, setWaking] = useState(false);
+  useEffect(() => {
+    const h = (e) => setWaking(Boolean(e.detail?.waking));
+    window.addEventListener(WAKING_EVENT, h);
+    return () => window.removeEventListener(WAKING_EVENT, h);
+  }, []);
+  if (!waking) return null;
+  return (
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[90] bg-[#14181F] text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2">
+      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+      Server waking up… free server sota hai, ~30-50 sec lag sakta hai
+    </div>
+  );
+};
 
 // Pages — Home is the landing view and stays in the main bundle; every
 // other page is code-split and loads on first navigation to it.
@@ -373,6 +390,7 @@ export default function App() {
       </main>
 
       {/* GLOBAL FOOTER */}
+      <WakingBanner />
       <Footer onNavigate={handleNavigate} />
 
       {/* NOTIFICATION DRAWER */}

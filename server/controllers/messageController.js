@@ -3,6 +3,7 @@ const Message = require('../models/Message');
 const BuddyRequest = require('../models/BuddyRequest');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const { emitToUser } = require('../realtime/socket');
 
 // GET /api/messages/conversations - fetch list of active conversation threads
 const getConversations = async (req, res) => {
@@ -77,10 +78,18 @@ const getThread = async (req, res) => {
       .populate('sender', 'fullName profileImage');
 
     // Auto mark received unread messages as read
-    await Message.updateMany(
+    const readAt = new Date();
+    const marked = await Message.updateMany(
       { sender: userId, recipient: currentUserId, read: false },
-      { $set: { read: true, readAt: new Date() } }
+      { $set: { read: true, readAt } }
     );
+    if (marked.modifiedCount > 0) {
+      emitToUser(userId, 'messages:read', {
+        readerId: String(currentUserId),
+        senderId: String(userId),
+        readAt
+      });
+    }
 
     res.json({ success: true, otherUser, messages });
   } catch (err) {
@@ -143,6 +152,11 @@ const sendMessage = async (req, res) => {
       link: '/connections'
     });
 
+    // Real-time push (Socket.io): recipient gets it live; sender's other
+    // devices stay in sync. No-op when socket.io is not running.
+    emitToUser(recipientId, 'message:new', { message: populated });
+    emitToUser(req.user._id, 'message:new', { message: populated });
+
     res.status(201).json({ success: true, message: populated });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Could not send message.', error: err.message });
@@ -153,10 +167,18 @@ const sendMessage = async (req, res) => {
 const markThreadRead = async (req, res) => {
   try {
     const { senderId } = req.params;
-    await Message.updateMany(
+    const readAt = new Date();
+    const marked = await Message.updateMany(
       { sender: senderId, recipient: req.user._id, read: false },
-      { $set: { read: true, readAt: new Date() } }
+      { $set: { read: true, readAt } }
     );
+    if (marked.modifiedCount > 0) {
+      emitToUser(senderId, 'messages:read', {
+        readerId: String(req.user._id),
+        senderId: String(senderId),
+        readAt
+      });
+    }
     res.json({ success: true, message: 'Thread marked as read.' });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Could not mark thread as read.', error: err.message });
