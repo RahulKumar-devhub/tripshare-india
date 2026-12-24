@@ -8,10 +8,12 @@ dashboard behind it.
 
 ![TripShare India architecture and features](docs/architecture.png)
 
-> **Live demo:** not deployed yet. The app runs locally with the
-> setup below, and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) is the
-> step-by-step checklist to put it live on Render + MongoDB Atlas
-> (optional Vercel/Netlify frontend).
+> ## 🌐 Live demo: https://rahulkumar-devhub.github.io/tripshare-india/
+>
+> Open the link — no setup needed. The frontend is live on GitHub
+> Pages with showcase data; the full backend (auth, bookings, payments)
+> runs with the setup below, and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+> is the checklist to deploy it on Render + MongoDB Atlas.
 
 ## Tech stack
 
