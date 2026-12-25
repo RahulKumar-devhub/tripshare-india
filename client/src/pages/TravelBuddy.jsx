@@ -190,7 +190,7 @@ function scoreBuddies(list, criteria) {
 // If the API returns fewer than 8 people, top the pool up with the sample
 // buddies (deduped by name) so re-ranking always has variety to show.
 const isTestUser = (b) => /^(qa|test|tester|demo user|admin)(\s|$)/i.test(String((b.user || b).fullName || (b.user || b).name || '').trim())
-  || /\bqa tester\b|\btest user\b/i.test(String((b.user || b).fullName || (b.user || b).name || ''));
+  || /\bqa tester\b|\btest user\b|\brole test\b|\btest$/i.test(String((b.user || b).fullName || (b.user || b).name || ''));
 function mergeBuddyPool(apiList) {
   const list = (Array.isArray(apiList) ? apiList : []).filter((b) => !isTestUser(b));
   if (list.length >= 8) return list;

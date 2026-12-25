@@ -32,7 +32,7 @@ const matchBuddies = async (req, res) => {
 
     // Never show QA/test accounts in production buddy matching.
     const allUsers = allUsersRaw.filter((u) => !/^(qa|test|tester|demo user|admin)(\s|$)/i.test(String(u.fullName || '').trim())
-      && !/\bqa tester\b|\btest user\b/i.test(String(u.fullName || '')));
+      && !/\bqa tester\b|\btest user\b|\brole test\b|\btest$/i.test(String(u.fullName || '')));
     // 2. Fetch active trips to see who is travelling where
     const activeTrips = await Trip.find({ status: 'active' }).populate('organizer', 'fullName city profileImage');
 
