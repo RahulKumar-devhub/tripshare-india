@@ -472,3 +472,42 @@ main button:active { transform: scale(0.98); }
 .ts-btn:hover::before,.btn-saffron:hover::before{left:130%}
 .ts-marquee-track{animation-duration:20s}
 @media(prefers-reduced-motion:reduce){.ts-hero-orb,.ts-float-chip{animation:none}#ts-scroll-progress{display:none}}
+
+/* --- Unmissable auto-motion v3 (2026-12-25): moves without hover/touch --- */
+/* Hero photo slowly zooms/pans forever (Ken Burns) */
+.ts-kenburns{animation:ts-kenburns 16s ease-in-out infinite alternate;will-change:transform}
+@keyframes ts-kenburns{from{transform:scale(1.06) translate(0,0)}to{transform:scale(1.22) translate(-2.5%,-3%)}}
+/* Animated pink-orange wash drifting over the hero */
+.ts-hero-gradient{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.30;
+ background:linear-gradient(115deg,rgba(255,51,85,.85),transparent 40%,rgba(249,115,22,.85) 70%,transparent);
+ background-size:220% 220%;animation:ts-gradient-drift 9s ease-in-out infinite alternate}
+@keyframes ts-gradient-drift{from{background-position:0% 50%}to{background-position:100% 50%}}
+/* Bigger, faster orbs (redefine: later rule wins) */
+.ts-hero-orb{opacity:.65}
+@keyframes ts-orb{from{transform:translate(0,0) scale(1)}to{transform:translate(90px,-60px) scale(1.35)}}
+/* Floating chips: visible on mobile, obvious bob + sway */
+.ts-float-chip{animation:ts-float 3.4s ease-in-out infinite;will-change:transform}
+@keyframes ts-float{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-16px) rotate(1.5deg)}}
+/* Rotating destination word pop + blinking caret */
+.ts-word-pop{animation:ts-word-pop .55s cubic-bezier(.16,1,.3,1) both}
+@keyframes ts-word-pop{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}
+.ts-caret{margin-left:2px;color:#FFD166;animation:ts-blink 1s steps(1) infinite}
+@keyframes ts-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
+/* Marquee: faster so movement is obvious at a glance */
+.ts-marquee-track{animation-duration:15s}
+/* Card photos drift/zoom on their own (no hover needed) */
+main .ts-card img{animation:ts-img-drift 8s ease-in-out infinite alternate;will-change:transform}
+main .ts-card:nth-child(2n) img{animation-delay:-2.5s}
+main .ts-card:nth-child(3n) img{animation-delay:-5s}
+@keyframes ts-img-drift{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.13) translate(-1.5%,-1.5%)}}
+/* Stat cards gently float, staggered */
+.ts-stat-float{animation:ts-stat-float 4s ease-in-out infinite}
+.ts-stat-float:nth-child(2){animation-delay:-1s}.ts-stat-float:nth-child(3){animation-delay:-2s}.ts-stat-float:nth-child(4){animation-delay:-3s}
+@keyframes ts-stat-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+/* Carousel: hide scrollbar, smooth snap */
+.ts-carousel{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ts-carousel::-webkit-scrollbar{display:none}
+@media(prefers-reduced-motion:reduce){
+ .ts-kenburns,.ts-hero-gradient,.ts-float-chip,.ts-word-pop,.ts-caret,
+ main .ts-card img,.ts-stat-float,.ts-marquee-track{animation:none!important}
+}

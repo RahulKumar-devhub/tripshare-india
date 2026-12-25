@@ -77,6 +77,43 @@ export default function Home({
   // Interactive Smart Planner Day Preview State
   const [plannerActiveDay, setPlannerActiveDay] = useState(1);
 
+  // Auto-rotating destination word in the hero (no hover needed).
+  const ROTATING_PLACES = ['Manali', 'Goa', 'Varanasi', 'Darjeeling', 'Jaipur', 'Shillong'];
+  const [placeIdx, setPlaceIdx] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const id = setInterval(() => setPlaceIdx((i) => (i + 1) % ROTATING_PLACES.length), 2200);
+    return () => clearInterval(id);
+  }, []);
+
+  // Iconic Destinations auto-slide carousel (pauses on touch/hover).
+  const carouselRef = useRef(null);
+  const carouselPausedUntil = useRef(0);
+  const [carouselIdx, setCarouselIdx] = useState(0);
+  const pauseCarousel = () => { carouselPausedUntil.current = Date.now() + 6000; };
+  const goToSlide = (i) => {
+    const el = carouselRef.current; if (!el || !el.children.length) return;
+    const card = el.children[0];
+    el.scrollTo({ left: i * (card.offsetWidth + 24), behavior: 'smooth' });
+    setCarouselIdx(i);
+  };
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const id = setInterval(() => {
+      const el = carouselRef.current;
+      if (!el || Date.now() < carouselPausedUntil.current) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > window.innerHeight) return; // only when visible
+      setCarouselIdx((cur) => {
+        const next = (cur + 1) % Math.max(1, featuredDestinations.length);
+        const card = el.children[0];
+        if (card) el.scrollTo({ left: next * (card.offsetWidth + 24), behavior: 'smooth' });
+        return next;
+      });
+    }, 3200);
+    return () => clearInterval(id);
+  }, [featuredDestinations.length]);
+
   useEffect(() => {
     fetchHomeData();
   }, []);
@@ -144,13 +181,14 @@ export default function Home({
           data-hero-parallax
           src="hero.webp"
           alt="Himalayan mountains"
-          className="absolute inset-0 w-full h-full object-cover"
+          className="ts-kenburns absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/40 to-black/65" />
+        <div className="ts-hero-gradient" aria-hidden="true" />
         <div className="ts-hero-orb" style={{ width: 380, height: 380, left: '6%', top: '12%', background: '#FF3355' }} />
         <div className="ts-hero-orb" style={{ width: 300, height: 300, right: '8%', top: '30%', background: '#f97316', animationDelay: '-4s' }} />
-        <div className="ts-float-chip hidden lg:flex absolute left-[7%] bottom-[26%] z-10 items-center gap-2 bg-white/90 backdrop-blur rounded-2xl px-4 py-3 shadow-2xl text-sm font-bold text-[#14181F]">123 destinations<span className="text-[#FF3355]">across India</span></div>
-        <div className="ts-float-chip hidden lg:flex absolute right-[7%] bottom-[38%] z-10 items-center gap-2 bg-white/90 backdrop-blur rounded-2xl px-4 py-3 shadow-2xl text-sm font-bold text-[#14181F]" style={{ animationDelay: '-2s' }}>Find your<span className="text-[#FF3355]">travel buddy</span></div>
+        <div className="ts-float-chip flex absolute left-3 sm:left-[7%] bottom-[22.5%] sm:bottom-[26%] z-10 items-center gap-1.5 bg-white/95 backdrop-blur rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-2xl text-xs sm:text-sm font-bold text-[#14181F]">123 destinations<span className="text-[#FF3355] hidden sm:inline">across India</span></div>
+        <div className="ts-float-chip flex absolute right-3 sm:right-[7%] bottom-[22.5%] sm:bottom-[38%] z-10 items-center gap-1.5 bg-white/95 backdrop-blur rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-2xl text-xs sm:text-sm font-bold text-[#14181F]" style={{ animationDelay: '-1.6s', animationDuration: '3.8s' }}>Find your<span className="text-[#FF3355]">buddy</span></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-36 pb-40 text-center">
           <div data-hero-reveal className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/30 text-sm font-semibold text-white mb-6 backdrop-blur-md">
             <Sparkles className="w-4 h-4" />
@@ -163,6 +201,13 @@ export default function Home({
           >
             Your Journey Starts<br />Before You Go
           </h1>
+          <div data-hero-reveal className="mb-5 text-lg sm:text-2xl font-extrabold text-white" style={{ textShadow: '0 2px 14px rgba(0,0,0,0.6)' }}>
+            Next stop:{' '}
+            <span key={ROTATING_PLACES[placeIdx]} className="ts-word-pop inline-block text-[#FFD166]">
+              {ROTATING_PLACES[placeIdx]}
+            </span>
+            <span className="ts-caret" aria-hidden="true">|</span>
+          </div>
           <p
             data-hero-reveal
             className="text-base sm:text-lg font-semibold text-white max-w-2xl mx-auto mb-8 leading-relaxed"
@@ -271,6 +316,20 @@ export default function Home({
         </div>
       </div>
 
+
+      {/* Destination marquee — right under search, moves on its own */}
+      <div className="ts-marquee mt-10 bg-gradient-to-r from-[#FF3355] via-[#f97316] to-[#FF3355] py-3.5 shadow-lg" aria-hidden="true">
+        <div className="ts-marquee-track text-base sm:text-lg font-extrabold tracking-wide text-white">
+          {[...Array(2)].map((_, k) => (
+            <span key={k} className="flex gap-10 pr-10">
+              {['Manali','Goa','Varanasi','Jaipur','Darjeeling','Udaipur','Rishikesh','Hampi','Shillong','Kanyakumari','Jaisalmer','Munnar'].map((n) => (
+                <span key={n} className="whitespace-nowrap">✦ {n}</span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* 3D globe kept as its own light section */}
       <section className="py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -292,18 +351,6 @@ export default function Home({
       </section>
 
 
-      {/* Destination marquee (CSS animation, pauses on hover) */}
-      <div className="ts-marquee bg-[#FFF7F9] border-b border-[#F6E3E9] py-3" aria-hidden="true">
-        <div className="ts-marquee-track text-sm font-bold tracking-wide text-[#FF3355]">
-          {[...Array(2)].map((_, k) => (
-            <span key={k} className="flex gap-10 pr-10">
-              {['Manali','Goa','Varanasi','Jaipur','Darjeeling','Udaipur','Rishikesh','Hampi','Shillong','Kanyakumari','Jaisalmer','Munnar'].map((n) => (
-                <span key={n} className="whitespace-nowrap">✦ {n}</span>
-              ))}
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* SECTION C: STATS */}
       <section className="py-10 bg-white border-b border-[#EEF1F5]">
@@ -312,7 +359,7 @@ export default function Home({
             {FALLBACK_STATS.map((stat) => {
               const match = String(stat.value).match(/^([\d.]+)(.*)$/);
               return (
-                <div key={stat.label} className="ts-card p-5 bg-[#FFF7F9] rounded-2xl border border-[#F6E3E9]">
+                <div key={stat.label} className="ts-card ts-stat-float p-5 bg-[#FFF7F9] rounded-2xl border border-[#F6E3E9]">
                   <span
                     data-count={match ? match[1] : undefined}
                     data-count-suffix={match ? match[2] : undefined}
@@ -350,12 +397,18 @@ export default function Home({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            ref={carouselRef}
+            onTouchStart={pauseCarousel}
+            onPointerDown={pauseCarousel}
+            onMouseEnter={pauseCarousel}
+            className="ts-carousel flex gap-6 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0"
+          >
             {featuredDestinations.map((dest) => (
               <div
                 key={dest._id || dest.slug}
                 onClick={() => onOpenDestinationDetail && onOpenDestinationDetail(dest.slug)}
-                className="ts-card ts-on-photo group relative h-80 rounded-3xl overflow-hidden cursor-pointer border border-white/10 shadow-2xl hover:border-saffron-500/50 flex flex-col justify-end p-6"
+                className="ts-card ts-on-photo group relative h-80 shrink-0 snap-center w-[85%] sm:w-[46%] lg:w-[31.8%] rounded-3xl overflow-hidden cursor-pointer border border-white/10 shadow-2xl hover:border-saffron-500/50 flex flex-col justify-end p-6"
               >
                 <img
                   src={dest.heroImage}
@@ -392,6 +445,16 @@ export default function Home({
                   </div>
                 </div>
               </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-center gap-2 pt-2" role="tablist" aria-label="Destination slides">
+            {featuredDestinations.map((dest, i) => (
+              <button
+                key={dest._id || dest.slug}
+                aria-label={`Show ${dest.name}`}
+                onClick={() => { pauseCarousel(); goToSlide(i); }}
+                className={`h-2.5 rounded-full transition-all duration-500 ${i === carouselIdx ? 'w-9 bg-[#FF3355]' : 'w-2.5 bg-[#FF3355]/30'}`}
+              />
             ))}
           </div>
         </div>

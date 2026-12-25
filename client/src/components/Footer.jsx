@@ -143,7 +143,8 @@ export default function Footer({ onNavigate, setActiveView }) {
           <div>
             "Travel is not just about the destination, but the kindred spirits you share the road with."
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#FF3355', background: '#FFF1F4', border: '1px solid #F6E3E9', borderRadius: '999px', padding: '0.2rem 0.6rem' }}>Build 2026.12.25-v3</span>
             <span>Made with passion for India</span>
             <Heart size={14} color="var(--saffron)" fill="var(--saffron)" />
           </div>

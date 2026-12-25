@@ -50,12 +50,13 @@ function revealHero() {
   });
   gsap.fromTo(
     items,
-    { opacity: 0, y: isSmallScreen() ? 18 : 30 },
+    { opacity: 0, y: isSmallScreen() ? 46 : 60, scale: 0.97 },
     {
       opacity: 1,
       y: 0,
-      duration: 0.9,
-      stagger: 0.09,
+      scale: 1,
+      duration: 1.0,
+      stagger: 0.13,
       ease: 'power3.out',
       overwrite: 'auto',
       clearProps: 'transform,opacity',
@@ -66,7 +67,7 @@ function revealHero() {
 }
 
 function revealSections() {
-  const y = isSmallScreen() ? 18 : 32;
+  const y = isSmallScreen() ? 56 : 80;
   gsap.utils.toArray('main section').forEach((section) => {
     if (section.dataset.tsAnimated) return;
     // The hero section has its own choreographed reveal.
@@ -77,14 +78,15 @@ function revealSections() {
     section.dataset.tsAnimated = '1';
     gsap.fromTo(
       section,
-      { opacity: 0, y },
+      { opacity: 0, y, scale: 0.96 },
       {
         opacity: 1,
         y: 0,
-        duration: 0.85,
+        scale: 1,
+        duration: 1.05,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
-        scrollTrigger: { trigger: section, start: 'top 88%', once: true },
+        scrollTrigger: { trigger: section, start: 'top 92%', once: true },
       }
     );
   });
@@ -100,16 +102,17 @@ function revealCards() {
   cards.forEach((el) => {
     el.dataset.tsCardAnimated = '1';
   });
-  gsap.set(cards, { opacity: 0, y: isSmallScreen() ? 14 : 24 });
+  gsap.set(cards, { opacity: 0, y: isSmallScreen() ? 48 : 64, scale: 0.94 });
   ScrollTrigger.batch(cards, {
-    start: 'top 94%',
+    start: 'top 95%',
     once: true,
     onEnter: (batch) =>
       gsap.to(batch, {
         opacity: 1,
         y: 0,
-        duration: 0.7,
-        stagger: 0.07,
+        scale: 1,
+        duration: 0.9,
+        stagger: 0.12,
         ease: 'power3.out',
         overwrite: true,
         // Clearing transform hands hover-lift back to CSS (.ts-card).
@@ -138,11 +141,13 @@ function countUpStats() {
     const suffix = el.dataset.countSuffix || '';
     const decimals = (el.dataset.count.split('.')[1] || '').length;
     const state = { value: 0 };
+    el.textContent = `${(0).toFixed(decimals)}${suffix}`;
     gsap.to(state, {
       value: target,
-      duration: 1.6,
+      duration: 2.2,
       ease: 'power2.out',
-      scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+      scrollTrigger: { trigger: el, start: 'top 96%', once: true },
+      onStart: () => gsap.fromTo(el, { scale: 0.75 }, { scale: 1, duration: 0.7, ease: 'back.out(2)', clearProps: 'transform' }),
       onUpdate: () => {
         el.textContent = `${state.value.toFixed(decimals)}${suffix}`;
       },
@@ -256,8 +261,7 @@ const api = {
     cursorGlowInit();
     scrollProgress();
     heroMouseParallax();
-    revealHero();
-    heroParallax();
+    revealHero(); // hero img motion = CSS Ken Burns (.ts-kenburns)
     cardTilt();
     magneticButtons();
     revealSections();
