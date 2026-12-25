@@ -35,13 +35,13 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="logo.svg" />
     <meta name="theme-color" content="#FF3355" />
-    <meta name="build" content="2026.12.25-v3" />
+    <meta name="build" content="2026.12.25-v4" />
     <!-- Cache-busting: GitHub Pages serves index.html with its own headers;
          these hints + Vite's hashed asset filenames ensure new builds load. -->
     <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <script type="module" crossorigin src="./assets/index-B2QQd6iX.js"></script>
+    <script type="module" crossorigin src="./assets/index-BmAgGS2I.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-q2rxiZ8b.css">
   </head>
   <body>
@@ -53,6 +53,27 @@
         document.documentElement.classList.add('ts-anim-pending');
       }
     </script>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Splash fallback: never a white screen. React replaces this on mount;
+           if the JS bundle fails (stale cache / slow network), the watchdog
+           below turns this into a one-tap reload. -->
+      <div id="ts-splash" style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#FFF1F4,#fff 55%,#FFF7ED);color:#1f2937;text-align:center;padding:24px">
+        <div style="font-size:34px;font-weight:900;letter-spacing:-.02em">TripShare <span style="color:#FF3355">India</span></div>
+        <div id="ts-splash-msg" style="font-size:15px;color:#6b7280">Loading your trips…</div>
+        <button id="ts-splash-reload" style="display:none;background:#FF3355;color:#fff;border:0;border-radius:999px;padding:12px 26px;font-size:15px;font-weight:700;cursor:pointer">Reload page</button>
+      </div>
+    </div>
+    <script>
+      window.__tsWatchdog = setTimeout(function () {
+        var msg = document.getElementById('ts-splash-msg');
+        var btn = document.getElementById('ts-splash-reload');
+        if (!msg || !btn) return; // React mounted, splash already replaced
+        msg.textContent = 'Page load nahi hua — purana cache ho sakta hai. Ek baar reload karo.';
+        btn.style.display = 'inline-block';
+        btn.onclick = function () {
+          location.replace(location.pathname + '?v=' + Date.now());
+        };
+      }, 8000);
+    </script>
   </body>
 </html>
