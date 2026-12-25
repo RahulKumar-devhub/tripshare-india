@@ -821,6 +821,31 @@ const BOKARO = {
 for (const [slug, data] of Object.entries({ ...EXTRA_CITIES_A, ...EXTRA_CITIES_B, bokaro: BOKARO })) {
   CURATED[slug] = { ...(CURATED[slug] || {}), ...data };
 }
+// Distinct real-property stays for Ranchi / Patna / Bokaro (prices estimated)
+CURATED.ranchi = { ...(CURATED.ranchi || {}), stays: [
+  ['Radisson Blu Hotel, Ranchi', 'Hotel', 'Main Road, near Ranchi station', 6500, 4.5, 'Wi-Fi,Swimming Pool,Spa,Free Breakfast,Parking', 0, 'Upscale hotel on Main Road with pool, spa and multiple restaurants; easy for station and airport.'],
+  ['Chanakya BNR Hotel, Ranchi', 'Hotel', 'Station Road', 4200, 4.3, 'Wi-Fi,Air Conditioning,Free Breakfast,Parking', 0, 'Heritage railway-era hotel by Ranchi station with lawns and old-world rooms.'],
+  ['Le Lac Sarovar Portico, Ranchi', 'Hotel', 'Near Ranchi Lake / Main Road', 4800, 4.4, 'Wi-Fi,Air Conditioning,Free Breakfast', 0, 'Business hotel near Ranchi Lake, popular for family stays and events.'],
+  ['Hotel Capitol Hill, Ranchi', 'Hotel', 'Main Road', 3800, 4.2, 'Wi-Fi,Air Conditioning,Parking', 0, 'Central Main Road hotel, walkable to markets and food streets.'],
+  ['Hotel Yuvraj Palace, Ranchi (suggested)', 'Hotel', 'Doranda', 2400, 4.0, 'Wi-Fi,Air Conditioning,Parking', 1, 'Suggested budget-mid hotel in Doranda — verify current price and reviews.'],
+  ['Nomad Nest Hostel, Ranchi (suggested)', 'Hostel', 'Near Lalpur', 599, 4.3, 'Wi-Fi', 1, 'Suggested backpacker dorm near Lalpur cafes; verify before booking.'],
+]};
+CURATED.patna = { ...(CURATED.patna || {}), stays: [
+  ['Hotel Maurya, Patna', 'Hotel', 'Fraser Road', 5500, 4.4, 'Wi-Fi,Swimming Pool,Free Breakfast,Parking', 0, 'Patna landmark hotel on Fraser Road with pool and restaurants.'],
+  ['Lemon Tree Premier, Patna', 'Hotel', 'Exhibition Road', 5200, 4.4, 'Wi-Fi,Air Conditioning,Free Breakfast', 0, 'Modern business hotel near Gandhi Maidan and Patna Junction.'],
+  ['Hotel Chanakya, Patna', 'Hotel', 'Bir Chand Patel Marg', 3600, 4.1, 'Wi-Fi,Air Conditioning,Parking', 0, 'Classic central Patna hotel near R Block and Gandhi Maidan.'],
+  ['Gargee Grand, Patna', 'Hotel', 'Exhibition Road', 3400, 4.1, 'Wi-Fi,Air Conditioning,Free Breakfast', 0, 'Mid-range Exhibition Road hotel, handy for station and Maidan.'],
+  ['Hotel Patliputra Continental, Patna', 'Hotel', 'Anisabad', 3000, 4.0, 'Wi-Fi,Air Conditioning,Parking', 0, 'Older Patna hotel in Anisabad with spacious rooms and lawns.'],
+  ['Travellers Den Hostel, Patna (suggested)', 'Hostel', 'Near Patna Junction', 549, 4.2, 'Wi-Fi', 1, 'Suggested dorm near the junction for backpackers — verify before booking.'],
+]};
+CURATED.bokaro.stays = [
+  ['Hotel Hans Regency, Bokaro', 'Hotel', 'City Centre, Sector 4', 2800, 4.1, 'Wi-Fi,Air Conditioning,Parking', 1, 'Well-known City Centre hotel in Bokaro steel township; price estimated, verify.'],
+  ['Classic Residency, Bokaro (suggested)', 'Hotel', 'Sector 4', 2400, 4.0, 'Wi-Fi,Air Conditioning', 1, 'Suggested Sector 4 stay near City Park — verify name/price.'],
+  ['Hotel Sagar, Bokaro (suggested)', 'Hotel', 'Near Bokaro Steel City station', 1800, 3.9, 'Wi-Fi,Parking', 1, 'Suggested budget hotel near the station for short halts.'],
+  ['Sector 9 Family Homestay, Bokaro (suggested)', 'Homestay', 'Sector 9', 1500, 4.3, 'Wi-Fi,Free Breakfast', 1, 'Suggested family homestay in a quiet Bokaro sector with home food.'],
+  ['Damodar View Villa, Bokaro (suggested)', 'Villa', 'Riverside outskirts', 4200, 4.2, 'Wi-Fi,Parking,Air Conditioning', 1, 'Suggested group villa towards the Damodar side; verify property.'],
+  ['Garga Riverside Camp, Bokaro (suggested)', 'Camp', 'Garga Dam side', 1600, 4.1, 'Bonfire & BBQ,Free Breakfast', 1, 'Suggested tent camp near Garga Dam for a weekend night.'],
+];
 
 // ---------------------------------------------------------------------------
 // Place matching (exact / alias / contains, then similarity suggestions)
@@ -1061,7 +1086,7 @@ export function exploreForPlace(query) {
 // Stays: curated real properties where listed; otherwise suggested stays
 // named for the city (never an empty list, never fake brand claims).
 // ---------------------------------------------------------------------------
-function stayObject(meta, [name, propertyType, area, price, rating, amenities, suggested], i) {
+function stayObject(meta, [name, propertyType, area, price, rating, amenities, suggested, desc], i) {
   return {
     _id: `place-stay-${meta.slug}-${i + 1}`,
     name, propertyType, area, distanceFromCenter: area,
@@ -1070,9 +1095,9 @@ function stayObject(meta, [name, propertyType, area, price, rating, amenities, s
     reviewCount: 35 + (hash(meta.slug + name) % 320),
     amenities: amenities.split(',').map((a) => a.trim()).filter(Boolean),
     heroImage: i === 0 && meta.image ? meta.image : poolImage(STAY_POOL, meta.slug, i),
-    description: suggested
+    description: desc || (suggested
       ? `Suggested ${propertyType.toLowerCase()} to look for in ${meta.short} — verify the property, price and reviews before booking.`
-      : `${propertyType} in ${area}, ${meta.short}. Price is an estimate — confirm before booking.`,
+      : `${propertyType} in ${area}, ${meta.short}. Price is an estimate — confirm before booking.`),
     roomTypes: [{ title: propertyType === 'Hostel' ? 'Dorm Bed' : 'Standard Room', pricePerNight: price }],
     isSuggested: Boolean(suggested),
     isCurated: !suggested,
@@ -1083,18 +1108,48 @@ function suggestedStays(meta) {
   const c = meta.short;
   const base = meta.perDay || 1800;
   const arch = archetype(meta);
-  const villa = arch === 'beach' || arch === 'backwaters' ? `${c} Sea Breeze Villa` : `${c} Garden Villa`;
-  const resort = arch === 'mountains' || arch === 'adventure' ? `${c} Green Valley Resort`
-    : arch === 'beach' ? `${c} Palm Grove Resort` : `${c} Riverside Resort`;
+  const pick = (pool, salt) => pool[(hash(meta.slug + salt) + salt.length) % pool.length];
+  const hotelName = pick([
+    `Hotel Shree Palace, ${c}`, `Hotel Raj Mahal, ${c}`, `The ${c} Residency`,
+    `Hotel City Crown, ${c}`, `Hotel Anand Regency, ${c}`, `Hotel Pearl Inn, ${c}`,
+    `Hotel Sunrise Palace, ${c}`, `The Grand ${c} Hotel`,
+  ], 'hotel');
+  const hostelName = pick([
+    `Zostel-style Backpacker Hostel, ${c}`, `Nomad Nest Hostel, ${c}`,
+    `Travellers Den Hostel, ${c}`, `Backpacker Panda-style Hostel, ${c}`,
+    `The Hosteller-style Dorms, ${c}`, `Wanderer Hostel, ${c}`,
+  ], 'hostel');
+  const homestayName = pick([
+    `Sharma Family Homestay, ${c}`, `Green Courtyard Homestay, ${c}`,
+    `Annapurna Homestay, ${c}`, `Riverbend Family Stay, ${c}`,
+    `Old Town Heritage Homestay, ${c}`, `Mango Tree Homestay, ${c}`,
+  ], 'home');
+  const villaName = arch === 'beach' || arch === 'backwaters'
+    ? pick([`Palm Breeze Villa, ${c}`, `Sea Shell Villa, ${c}`, `Coconut Grove Villa, ${c}`], 'villa')
+    : pick([`Bougainvillea Villa, ${c}`, `Lakeview Courtyard Villa, ${c}`, `Heritage Garden Villa, ${c}`, `Sunset Terrace Villa, ${c}`], 'villa');
+  const resortName = arch === 'mountains' || arch === 'adventure'
+    ? pick([`Pine Valley Resort, ${c}`, `Mistwood Hill Resort, ${c}`, `Cloud Nine Resort, ${c}`], 'resort')
+    : arch === 'beach' ? pick([`Palm Grove Beach Resort, ${c}`, `Coral Bay Resort, ${c}`], 'resort')
+    : pick([`Riverside Retreat Resort, ${c}`, `Emerald Lawns Resort, ${c}`, `Lotus Pond Resort, ${c}`], 'resort');
+  const campName = pick([
+    `Starlight Nature Camp, ${c}`, `Riverside Tent Camp, ${c}`,
+    `Forest Edge Camp, ${c}`, `Bonfire Meadows Camp, ${c}`,
+  ], 'camp');
   const view = arch === 'beach' || arch === 'backwaters' ? 'Sea View'
     : arch === 'mountains' || arch === 'adventure' ? 'Mountain View' : 'Free Breakfast';
   const rows = [
-    [`${c} Grand Hotel`, 'Hotel', 'City centre', round50(base * 1.7), 4.3, 'Wi-Fi,Air Conditioning,Free Breakfast,Parking', 1],
-    [`${c} Backpackers Hostel`, 'Hostel', 'Near main market / bus stand', round50(base * 0.4), 4.2, 'Wi-Fi', 1],
-    [`${c} Family Homestay`, 'Homestay', 'Residential neighbourhood', round50(base * 0.8), 4.5, `Wi-Fi,Free Breakfast,${view === 'Free Breakfast' ? 'Parking' : view}`, 1],
-    [villa, 'Villa', arch === 'beach' ? 'Near the beach' : 'Quiet outskirts', round50(base * 2.2), 4.5, `Wi-Fi,Swimming Pool,Air Conditioning,Parking${view !== 'Free Breakfast' ? `,${view}` : ''}`, 1],
-    [resort, 'Resort', 'Outskirts, green surroundings', round50(base * 2.6), 4.4, `Wi-Fi,Swimming Pool,Spa,Free Breakfast${view !== 'Free Breakfast' ? `,${view}` : ''}`, 1],
-    [`${c} Outskirts Nature Camp`, 'Camp', 'Nature camp outside town', round50(base * 0.9), 4.3, 'Bonfire & BBQ,Free Breakfast', 1],
+    [hotelName, 'Hotel', pick(['Main market road', 'Station road', 'City centre', 'Civil lines'], 'area1'), round50(base * 1.55), 4.2, 'Wi-Fi,Air Conditioning,Free Breakfast,Parking', 1,
+      `Suggested mid-range hotel in ${c} with family rooms and in-house restaurant — verify name, price and reviews before booking.`],
+    [hostelName, 'Hostel', pick(['Near bus stand', 'Old town lanes', 'Near railway station'], 'area2'), round50(base * 0.38), 4.3, 'Wi-Fi', 1,
+      `Suggested dorm stay for backpackers in ${c}: common room, lockers and shared kitchen. Verify before booking.`],
+    [homestayName, 'Homestay', pick(['Residential colony', 'Old neighbourhood', 'Near main temple/market'], 'area3'), round50(base * 0.75), 4.6, `Wi-Fi,Free Breakfast${view !== 'Free Breakfast' ? `,${view}` : ''}`, 1,
+      `Suggested family-run homestay in ${c} with home-cooked breakfast and local tips from the host.`],
+    [villaName, 'Villa', arch === 'beach' ? 'Walking distance from beach' : 'Quiet green outskirts', round50(base * 2.3), 4.5, `Wi-Fi,Swimming Pool,Air Conditioning,Parking${view !== 'Free Breakfast' ? `,${view}` : ''}`, 1,
+      `Suggested private villa near ${c} for groups/families — garden, kitchen and parking. Verify property before paying.`],
+    [resortName, 'Resort', 'Outskirts with gardens', round50(base * 2.7), 4.4, `Wi-Fi,Swimming Pool,Spa,Free Breakfast${view !== 'Free Breakfast' ? `,${view}` : ''}`, 1,
+      `Suggested resort stay outside ${c} with pool and lawns, good for a slow weekend. Price is an estimate.`],
+    [campName, 'Camp', 'Nature spot outside town', round50(base * 0.85), 4.3, 'Bonfire & BBQ,Free Breakfast', 1,
+      `Suggested tent camp near ${c}: bonfire evening, simple dinner and sunrise views. Confirm season and facilities.`],
   ];
   return rows.map((r, i) => stayObject(meta, r, i));
 }

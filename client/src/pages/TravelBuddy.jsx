@@ -199,6 +199,39 @@ function mergeBuddyPool(apiList) {
     .filter((b) => !seen.has(norm(b.fullName)));
   return [...list, ...extras];
 }
+
+// Sample buddies for the searched city (labelled Sample profile on cards):
+// several Indian travellers heading to / from that city, matching the
+// chosen activity/budget/style, so a Ranchi search shows Ranchi people
+// first instead of only Mumbai/Delhi profiles. Deterministic per city.
+const FIRST_NAMES = ['Aarav','Priya','Rohan','Sneha','Vikash','Anjali','Kunal','Pooja','Rahul','Neha','Amit','Kavita','Saurabh','Divya','Manish','Ritu','Arjun','Ishita','Vivek','Shreya'];
+const LAST_NAMES = ['Kumar','Sharma','Verma','Singh','Gupta','Yadav','Mishra','Pandey','Choudhary','Sinha','Prasad','Rao','Nair','Iyer','Das','Mahto'];
+function cityBuddies(criteria) {
+  const city = String(criteria.destination || '').trim();
+  if (!city) return [];
+  const label = city.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  const h = hashName(norm(city));
+  const wanted = ACTIVITY_INTERESTS[criteria.activity] || ['Road Trips'];
+  const styles = [criteria.travelStyle, 'Weekend Escaper', 'Backpacker', 'Adventure', 'Cultural', 'Solo Explorer'];
+  const budgets = [criteria.budgetLevel, criteria.budgetLevel, 'Budget', 'Moderate', criteria.budgetLevel, 'Moderate'];
+  return Array.from({ length: 6 }, (_, i) => {
+    const name = `${FIRST_NAMES[(h + i * 7) % FIRST_NAMES.length]} ${LAST_NAMES[(h + i * 5 + 3) % LAST_NAMES.length]}`;
+    const fromCity = i % 2 === 0;
+    return {
+      _id: `sample-city-${norm(city).replace(/ /g, '-')}-${i + 1}`, isSample: true,
+      fullName: name, city: fromCity ? label : ['Kolkata','Patna','Delhi','Lucknow','Bhubaneswar','Guwahati'][(h + i) % 6],
+      travelStyle: styles[i % styles.length], verified: i % 3 !== 2,
+      interests: [...new Set([...wanted, INTEREST_POOL[(h + i * 3) % INTEREST_POOL.length], 'Food'])],
+      bio: fromCity
+        ? `Sample profile — based in ${label}, planning local trips and happy to show travellers around ${label}.`
+        : `Sample profile — heading to ${label} soon, looking for travel buddies for the same route.`,
+      budgetLevel: budgets[i % budgets.length],
+      upcomingDestinations: [label],
+      languages: ['Hindi', 'English'],
+    };
+  });
+}
+
 /* BUDDY_SCORING_END */
 
 // Initials-on-gradient avatar (no stock photos of strangers).
@@ -242,7 +275,8 @@ export default function TravelBuddy({
   // editing any factor (or Recalculate) visibly re-ranks the cards.
   const [buddyPool, setBuddyPool] = useState(() => mergeBuddyPool([]));
   const matchedBuddies = useMemo(
-    () => scoreBuddies(buddyPool, matchCriteria), [buddyPool, matchCriteria]);
+    () => scoreBuddies([...cityBuddies(matchCriteria), ...buddyPool], matchCriteria),
+    [buddyPool, matchCriteria]);
   const allBuddies = matchedBuddies;
   const [requests, setRequests] = useState({ received: [], sent: [] });
   const [loading, setLoading] = useState(false);
