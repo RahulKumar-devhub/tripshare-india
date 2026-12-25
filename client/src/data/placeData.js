@@ -46,7 +46,7 @@ const STAY_POOL = [
   'photo-1555854877-bab0e564b8d5', 'photo-1504280390367-361c6d9f38f4',
 ];
 const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-const poolImage = (pool, seed) => img(pool[hash(seed) % pool.length]);
+const poolImage = (pool, seed, i = 0) => img(pool[(hash(seed) + i) % pool.length]);
 
 export const normalizePlace = (s = '') =>
   String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
@@ -811,7 +811,7 @@ function placeMeta(slug) {
     description: c.description || d?.description || '',
     perDay: c.perDay || d?.budgetPerDay || 2000,
     bestSeason: c.bestSeason || d?.bestSeason || 'October to March',
-    image: d?.image ? `/${d.image.replace(/^\//, '')}` : null,
+    image: d?.image ? d.image.replace(/^\//, '') : null,
     curated: Boolean(CURATED[slug]),
     inCatalogue: Boolean(d),
   };
@@ -981,7 +981,7 @@ function exploreItems(meta) {
     reviewCount: 40 + (hash(meta.slug + title) % 260),
     // First card uses the destination's own catalogue photo; the rest
     // rotate the known-good category pool.
-    image: i === 0 && meta.image ? meta.image : poolImage(POOL[category] || POOL['Cultural Tours'], meta.slug + title),
+    image: i === 0 && meta.image ? meta.image : poolImage(POOL[category] || POOL['Cultural Tours'], meta.slug, i),
     isCurated: Boolean(curated),
   }));
 }
@@ -1010,7 +1010,7 @@ function stayObject(meta, [name, propertyType, area, price, rating, amenities, s
     pricePerNight: price, rating,
     reviewCount: 35 + (hash(meta.slug + name) % 320),
     amenities: amenities.split(',').map((a) => a.trim()).filter(Boolean),
-    heroImage: i === 0 && meta.image ? meta.image : poolImage(STAY_POOL, meta.slug + name),
+    heroImage: i === 0 && meta.image ? meta.image : poolImage(STAY_POOL, meta.slug, i),
     description: suggested
       ? `Suggested ${propertyType.toLowerCase()} to look for in ${meta.short} — verify the property, price and reviews before booking.`
       : `${propertyType} in ${area}, ${meta.short}. Price is an estimate — confirm before booking.`,

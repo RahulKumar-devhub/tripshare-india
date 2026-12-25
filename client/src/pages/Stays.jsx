@@ -150,10 +150,10 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
             <span className="text-xs font-semibold uppercase tracking-wider text-azure-400 bg-azure-500/10 px-3 py-1 rounded-full border border-azure-500/20 inline-block mb-3">
               Curated Accommodations Across India
             </span>
-            <h1 className="text-3xl sm:text-5xl font-display font-extrabold text-white mb-3 tracking-tight">
+            <h1 className="text-3xl sm:text-5xl font-display font-extrabold text-[#14181F] mb-3 tracking-tight">
               Iconic Mountain Chalets, Coastal Villas & Heritage Havelis.
             </h1>
-            <p className="text-sm sm:text-base text-white/60">
+            <p className="text-sm sm:text-base text-[#5B6575]">
               Discover authentic stays handpicked for co-travellers, digital nomads, and explorers. Transparent pricing with secure online payment.
             </p>
           </div>
