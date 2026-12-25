@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar';
 import React, { useState, useEffect } from 'react';
 import { 
   MapPin, Calendar, Compass, BedDouble, Users, CloudSun, 
@@ -321,11 +322,7 @@ export default function DestinationDetail({
                   className="p-4 bg-[#0c111d] border border-white/10 rounded-2xl shadow-xl flex items-center justify-between"
                 >
                   <div className="flex items-center gap-3">
-                    <img loading="lazy" decoding="async"
-                      src={buddy.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
-                      alt={buddy.fullName}
-                      className="w-11 h-11 rounded-full object-cover border border-white/10"
-                    />
+                    <Avatar name={buddy.fullName} src={buddy.profileImage} size={44} />
                     <div>
                       <h4 className="text-xs font-bold text-white">{buddy.fullName}</h4>
                       <p className="text-[10px] text-white/50">{buddy.city} • {buddy.travelStyle}</p>

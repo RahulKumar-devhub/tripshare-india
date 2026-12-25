@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar';
 import React, { useState, useEffect } from 'react';
 import { 
   Compass, Calendar, MapPin, Users, PlusCircle, CheckCircle, 
@@ -215,11 +216,7 @@ export default function MyTrips({
                   className="p-5 rounded-2xl bg-[#0e1320] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl"
                 >
                   <div className="flex items-start gap-4">
-                    <img loading="lazy" decoding="async"
-                      src={inv.sender?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
-                      alt={inv.sender?.name}
-                      className="w-12 h-12 rounded-full object-cover border border-white/10"
-                    />
+                    <Avatar name={inv.sender?.name || inv.sender?.fullName} src={inv.sender?.avatar || inv.sender?.profileImage} size={48} />
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-sm font-bold text-white">{inv.sender?.name}</h4>

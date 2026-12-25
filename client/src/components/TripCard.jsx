@@ -1,4 +1,6 @@
-﻿import React from 'react';
+﻿import { isStockPhoto } from './Avatar';
+import { DESTINATIONS } from '../data/destinationsData';
+import React from 'react';
 import { MapPin, Calendar, Clock, Users, ArrowRight, ShieldCheck, Heart } from 'lucide-react';
 import { formatDate, formatMoney, imageUrl, initials } from '../services/api';
 
@@ -13,7 +15,10 @@ export default function TripCard({
 }) {
   const memberCount = trip.members?.length || 1;
   const isFull = memberCount >= trip.groupSize;
-  const coverImage = trip.images?.[0] || 'https://images.unsplash.com/photo-1506461883276-594a12b11cf3?auto=format&fit=crop&w=800&q=80';
+  // Cover = that Indian destination's own local photo (never foreign stock people).
+  const destText = `${trip.destination || ''} ${trip.toCity || ''}`.toLowerCase();
+  const localDest = DESTINATIONS.find((d) => destText.includes(d.name.toLowerCase().replace(/\s*\(.*?\)\s*/g, '')) || destText.includes(d.slug.replace(/-/g, ' ')));
+  const coverImage = localDest?.image || (trip.images?.[0] && !/unsplash/.test(trip.images[0]) ? trip.images[0] : 'destinations/manali.webp');
 
   return (
     <div
@@ -94,7 +99,7 @@ export default function TripCard({
           style={{
             fontSize: '1.1rem',
             fontWeight: 700,
-            color: '#ffffff',
+            color: '#14181F',
             lineHeight: 1.3,
             marginBottom: '0.6rem',
             cursor: 'pointer'
@@ -135,7 +140,7 @@ export default function TripCard({
                 color: '#ffffff',
                 overflow: 'hidden'
               }}>
-                {trip.organizer?.profileImage ? (
+                {trip.organizer?.profileImage && !isStockPhoto(trip.organizer.profileImage) ? (
                   <img loading="lazy" decoding="async" src={imageUrl(trip.organizer.profileImage)} alt={trip.organizer.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   initials(trip.organizer?.fullName)

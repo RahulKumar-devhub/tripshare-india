@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar';
 import React, { useState, useEffect } from 'react';
 import { 
   Heart, MessageSquare, Send, Share2, PlusCircle, Sparkles, MapPin, 
@@ -196,11 +197,7 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
                       onClick={() => onOpenProfile(story.author)}
                       className="flex items-center gap-3 cursor-pointer group"
                     >
-                      <img loading="lazy" decoding="async"
-                        src={story.author?.avatar || story.author?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
-                        alt={story.author?.name}
-                        className="w-11 h-11 rounded-full object-cover border border-white/10 group-hover:border-saffron-500 transition-colors"
-                      />
+                      <Avatar name={story.author?.name || story.author?.fullName} src={story.author?.avatar || story.author?.profileImage} size={44} />
                       <div>
                         <div className="flex items-center gap-1.5">
                           <h4 className="text-sm font-bold text-white group-hover:text-saffron-400 transition-colors">
@@ -290,11 +287,7 @@ export default function Community({ onOpenProfile, onOpenAuth }) {
                           <div className="space-y-3">
                             {story.comments.map((c, idx) => (
                               <div key={idx} className="p-3.5 rounded-2xl bg-white/5 border border-white/5 flex items-start gap-3">
-                                <img loading="lazy" decoding="async"
-                                  src={c.user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
-                                  alt={c.user?.name}
-                                  className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                                />
+                                <Avatar name={c.user?.name || c.user?.fullName} src={c.user?.avatar || c.user?.profileImage} size={32} />
                                 <div className="flex-1">
                                   <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold text-white">{c.user?.name || 'Traveler'}</span>

@@ -1,3 +1,4 @@
+import { isStockPhoto } from './Avatar';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Compass,
@@ -192,7 +193,7 @@ export default function Navbar({
                   className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 py-1 pl-1.5 pr-2.5 rounded-xl text-white transition-colors"
                 >
                   <div className="w-7 h-7 rounded-lg bg-saffron-500 text-white flex items-center justify-center text-xs font-bold overflow-hidden">
-                    {user.profileImage ? (
+                    {user.profileImage && !isStockPhoto(user.profileImage) ? (
                       <img loading="lazy" decoding="async" src={user.profileImage} alt={user.fullName} className="w-full h-full object-cover" />
                     ) : (
                       initials(user.fullName)

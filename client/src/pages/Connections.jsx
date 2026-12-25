@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Users, MessageSquare, Check, X, Send, Clock, MapPin, 
@@ -270,7 +271,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
                         onClick={() => selectConversation(buddy)}
                         className="w-full p-3 mb-2 rounded-2xl bg-white/5 hover:bg-white/10 text-left flex items-center gap-3"
                       >
-                        <img loading="lazy" decoding="async" src={buddy.profileImage || imageUrl()} alt={buddy.fullName} className="w-10 h-10 rounded-full object-cover border border-white/15" />
+                        <Avatar name={buddy.fullName} src={buddy.profileImage} size={40} />
                         <span className="flex-1 min-w-0">
                           <span className="block text-xs font-bold text-white truncate">{buddy.fullName}</span>
                           <span className="block text-[11px] text-white/50 truncate">{buddy.city || 'India'} · Connected buddy — tap to chat</span>
@@ -290,11 +291,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
                         }`}
                       >
                         <div className="relative">
-                          <img loading="lazy" decoding="async"
-                            src={conv.user.profileImage || imageUrl()}
-                            alt={conv.user.fullName}
-                            className="w-11 h-11 rounded-full object-cover border border-white/15"
-                          />
+                          <Avatar name={conv.user?.fullName} src={conv.user?.profileImage} size={44} />
                           <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0c111d]" />
                         </div>
                         <div className="flex-1 min-w-0">
@@ -325,12 +322,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
                   {/* Chat Header */}
                   <div className="p-4 border-b border-white/10 flex items-center justify-between bg-black/20">
                     <div className="flex items-center gap-3">
-                      <img loading="lazy" decoding="async"
-                        src={activeChatUser.profileImage || imageUrl()}
-                        alt={activeChatUser.fullName}
-                        className="w-10 h-10 rounded-full object-cover border border-white/15 cursor-pointer"
-                        onClick={() => onOpenProfile && onOpenProfile(activeChatUser)}
-                      />
+                      <Avatar name={activeChatUser.fullName} src={activeChatUser.profileImage} size={40} />
                       <div>
                         <div className="flex items-center gap-1.5">
                           <h3 className="text-sm font-bold text-white">{activeChatUser.fullName}</h3>
@@ -424,11 +416,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
                     className="p-5 bg-[#0c111d] border border-white/10 rounded-2xl flex flex-col justify-between"
                   >
                     <div className="flex items-start gap-3 mb-3">
-                      <img loading="lazy" decoding="async"
-                        src={req.fromUser?.profileImage || imageUrl()}
-                        alt={req.fromUser?.fullName}
-                        className="w-12 h-12 rounded-full object-cover border border-white/15"
-                      />
+                      <Avatar name={req.fromUser?.fullName} src={req.fromUser?.profileImage} size={40} />
                       <div>
                         <h3 className="text-sm font-bold text-white">{req.fromUser?.fullName}</h3>
                         <p className="text-xs text-white/50 flex items-center gap-1">
@@ -481,11 +469,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
                 {sentRequests.map((req) => (
                   <div key={req._id} className="p-4 bg-[#0c111d] border border-white/10 rounded-2xl flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <img loading="lazy" decoding="async"
-                        src={req.toUser?.profileImage || imageUrl()}
-                        alt={req.toUser?.fullName}
-                        className="w-11 h-11 rounded-full object-cover border border-white/15"
-                      />
+                      <Avatar name={req.toUser?.fullName} src={req.toUser?.profileImage} size={40} />
                       <div>
                         <h3 className="text-sm font-bold text-white">{req.toUser?.fullName}</h3>
                         <p className="text-xs text-white/50">{req.toUser?.city} • {req.destination || 'India'}</p>
@@ -513,11 +497,7 @@ export default function Connections({ initialActiveTab = 'messages', onOpenProfi
                 {connectedBuddies.map((buddy) => (
                   <div key={buddy._id} className="p-4 bg-[#0c111d] border border-white/10 rounded-2xl flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <img loading="lazy" decoding="async"
-                        src={buddy.profileImage || imageUrl()}
-                        alt={buddy.fullName}
-                        className="w-12 h-12 rounded-full object-cover border border-white/15"
-                      />
+                      <Avatar name={buddy?.fullName} src={buddy?.profileImage} size={40} />
                       <div>
                         <h3 className="text-sm font-bold text-white">{buddy.fullName}</h3>
                         <p className="text-xs text-white/50">{buddy.city} • {buddy.travelStyle}</p>

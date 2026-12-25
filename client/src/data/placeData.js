@@ -64,7 +64,25 @@ const STATE_POOL = {
   'Himachal Pradesh': ['manali', 'shimla', 'kasol', 'dalhousie', 'dharamshala-mcleod-ganj'],
   Meghalaya: ['shillong', 'cherrapunji-sohra'],
 };
-const STAY_POOL = ['udaipur', 'jaipur', 'goa', 'munnar', 'shimla', 'kochi', 'manali', 'pondicherry-puducherry'];
+// Local stay photos by property type (client/public/stays/<type>-<n>.webp):
+// hotel/resort/hostel/villa/homestay/camp/cottage each look different, and
+// distinctStayImages() guarantees no two cards in a list share a photo.
+const STAY_POOLS = { hotel: 10, resort: 6, hostel: 4, villa: 7, homestay: 6, camp: 5, cottage: 4 };
+export function stayImageFor(propertyType, seed = '') {
+  const key = String(propertyType || 'hotel').toLowerCase();
+  const type = STAY_POOLS[key] ? key : 'hotel';
+  return `stays/${type}-${(hash(seed + type) % STAY_POOLS[type]) + 1}.webp`;
+}
+function distinctStayImages(items) {
+  const used = new Set();
+  return items.map((it) => {
+    let img = stayImageFor(it.propertyType, `${it.city}|${it.name}`);
+    let n = 0;
+    while (used.has(img) && n < 20) { n += 1; img = stayImageFor(it.propertyType, `${it.city}|${it.name}|${n}`); }
+    used.add(img);
+    return { ...it, heroImage: img, images: [img] };
+  });
+}
 const hash = (s) => { let h = 0; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h; };
 const poolImage = (pool, seed, i = 0) => `destinations/${pool[(hash(seed) + i * 2) % pool.length]}.webp`;
 
@@ -1112,7 +1130,7 @@ function stayObject(meta, [name, propertyType, area, price, rating, amenities, s
     pricePerNight: price, rating,
     reviewCount: 35 + (hash(meta.slug + name) % 320),
     amenities: amenities.split(',').map((a) => a.trim()).filter(Boolean),
-    heroImage: i === 0 && meta.image ? meta.image : poolImage(STAY_POOL, meta.slug, i),
+    heroImage: stayImageFor(propertyType, `${meta.slug}|${name}`),
     description: desc || (suggested
       ? `Suggested ${propertyType.toLowerCase()} to look for in ${meta.short} — verify the property, price and reviews before booking.`
       : `${propertyType} in ${area}, ${meta.short}. Price is an estimate — confirm before booking.`),
@@ -1177,14 +1195,14 @@ export function staysForPlace(query) {
   if (!slug) {
     const city = titleCase(String(query || '').trim().slice(0, 60)) || 'Your Destination';
     const meta = { slug: slugify(city) || 'unknown', name: city, short: city, state: 'India', category: 'City', tags: [], description: '', perDay: 1800, image: null };
-    return { known: false, name: city, slug: null, state: null, curated: false, items: suggestedStays(meta), suggestions: suggestionsFor(query) };
+    return { known: false, name: city, slug: null, state: null, curated: false, items: distinctStayImages(suggestedStays(meta)), suggestions: suggestionsFor(query) };
   }
   const meta = placeMeta(slug);
   const curated = CURATED[slug]?.stays;
   return {
     known: true, name: meta.short, slug, state: meta.state,
     curated: Boolean(curated?.some((r) => !r[6])),
-    items: curated ? curated.map((r, i) => stayObject(meta, r, i)) : suggestedStays(meta),
+    items: distinctStayImages(curated ? curated.map((r, i) => stayObject(meta, r, i)) : suggestedStays(meta)),
     suggestions: [],
   };
 }
@@ -1280,5 +1298,5 @@ export function popularExploreItems(perPlace = 3) {
 }
 
 export function popularStays(perPlace = 2) {
-  return interleave(POPULAR_PLACES.map((p) => staysForPlace(p).items), perPlace);
+  return distinctStayImages(interleave(POPULAR_PLACES.map((p) => staysForPlace(p).items), perPlace));
 }

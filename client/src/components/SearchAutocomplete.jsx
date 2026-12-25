@@ -1,3 +1,4 @@
+import Avatar from './Avatar';
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, MapPin, BedDouble, Compass, Users, Sparkles, X, ArrowRight } from 'lucide-react';
 import { destinationsAPI, staysAPI, experiencesAPI, buddiesAPI } from '../services/api';
@@ -234,11 +235,7 @@ export default function SearchAutocomplete({
                   className="flex items-center justify-between p-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <img loading="lazy" decoding="async"
-                      src={buddy.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
-                      alt={buddy.fullName}
-                      className="w-10 h-10 rounded-full object-cover border border-white/10"
-                    />
+                    <Avatar name={buddy.fullName} src={buddy.profileImage} size={40} />
                     <div>
                       <div className="text-sm font-semibold text-white group-hover:text-amber-400 transition-colors flex items-center gap-1.5">
                         <span>{buddy.fullName}</span>
