@@ -76,12 +76,12 @@ export default function BuddyCard({
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
         
         {/* User Info */}
-        <div style={{ display: 'flex', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', gap: '0.85rem', minWidth: 0, flex: 1 }}>
           <div
             onClick={handleProfileView}
             style={{
-              width: '56px',
-              height: '56px',
+              width: '48px',
+              height: '48px',
               borderRadius: '50%',
               background: avatarGradient(user.fullName),
               display: 'flex',
@@ -104,14 +104,14 @@ export default function BuddyCard({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <h3
                 onClick={handleProfileView}
-                style={{ fontSize: '1.1rem', fontWeight: 700, color: '#14181F', cursor: 'pointer' }}
+                style={{ fontSize: '1rem', fontWeight: 700, color: '#14181F', cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '118px' }}
                 className="hover-saffron"
               >
                 {user.fullName}
               </h3>
               {user.verified && <ShieldCheck size={16} color="var(--emerald)" />}
             </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.3rem', marginTop: '2px', maxWidth: '150px' }}>
               <MapPin size={13} color="var(--saffron)" />
               <span>{user.city}{user.isSample ? ' • Sample profile' : ''}</span>
               <span>·</span>
@@ -121,11 +121,11 @@ export default function BuddyCard({
         </div>
 
         {/* Dynamic Compatibility Score Gauge */}
-        <div style={{ textAlign: 'center', flexShrink: 0 }}>
+        <div style={{ textAlign: 'center', flexShrink: 0, marginRight: '2px' }}>
           <div
             style={{
-              width: '52px',
-              height: '52px',
+              width: '48px',
+              height: '48px',
               borderRadius: '50%',
               background: `conic-gradient(var(--saffron) ${compatibility}%, #E8ECF2 0)`,
               display: 'flex',
@@ -135,8 +135,8 @@ export default function BuddyCard({
             }}
           >
             <div style={{
-              width: '42px',
-              height: '42px',
+              width: '38px',
+              height: '38px',
               borderRadius: '50%',
               background: '#ffffff',
               display: 'flex',

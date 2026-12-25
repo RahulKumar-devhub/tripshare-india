@@ -390,13 +390,13 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
 
                         {/* Stay Details */}
                         <div className="p-4">
-                          <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-start justify-between gap-2 mb-1">
                             <div className="flex items-center gap-1 text-amber-400 text-xs font-bold">
                               <Star className="w-3.5 h-3.5 fill-amber-400" />
                               <span>{formatRating(stay.rating)} est.</span>
                               <span className="text-white/40 font-normal">({stay.reviewCount})</span>
                             </div>
-                            <span className="text-[11px] text-white/50">{stay.distanceFromCenter}</span>
+                            <span className="text-[11px] text-white/50 text-right leading-tight max-w-[55%]">{stay.distanceFromCenter}</span>
                           </div>
 
                           <h3 className="text-base font-display font-bold text-white line-clamp-1 group-hover:text-azure-400 transition-colors mb-1">

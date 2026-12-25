@@ -29,27 +29,44 @@ import { DESTINATIONS } from './destinationsData.js';
 import { EXTRA_CITIES_A } from './extraCitiesA.js';
 import { EXTRA_CITIES_B } from './extraCitiesB.js';
 
-const img = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
-
-// Category photo pools — only Unsplash IDs already used in
-// destinationUtils.js / fallbackData.js (known-good).
+// Local destination photos (client/public/destinations/<slug>.webp) —
+// always load, distinct per card, no external Unsplash dependency.
 const POOL = {
-  Trekking: ['photo-1551632811-561732d1e306', 'photo-1506744038136-46273834b3fb', 'photo-1464822759023-fed622ff2c3b', 'photo-1571536802807-30451e3955d8'],
-  Camping: ['photo-1504280390367-361c6d9f38f4', 'photo-1518780664697-55e3ad937233', 'photo-1470071459604-3b5ec3a7fe05'],
-  'Cultural Tours': ['photo-1477587458883-47145ed94245', 'photo-1599661046827-dacff0c0f09a', 'photo-1524492412937-b28074a5d7da', 'photo-1593181629936-11c609b8db9b'],
-  Adventure: ['photo-1596701062351-8c2c14d1fdd0', 'photo-1464822759023-fed622ff2c3b', 'photo-1506461883276-594a12b11cf3'],
-  'Food Experiences': ['photo-1596422846543-75c6fc197f07', 'photo-1587474260584-136574528ed5', 'photo-1570168007204-dfb528c6958f'],
-  'Beach Activities': ['photo-1512343879784-a960bf40e7f2', 'photo-1507525428034-b723cf961d3e', 'photo-1519046904884-53103b34b206'],
-  Spiritual: ['photo-1561361513-2d000a50f0dc', 'photo-1548013146-72479768bada', 'photo-1605649487212-47bdab064df8'],
+  Trekking: ['manali', 'kasol', 'spiti-valley', 'valley-of-flowers', 'auli'],
+  Camping: ['spiti-valley', 'pangong-tso', 'rann-of-kutch', 'coorg-kodagu'],
+  'Cultural Tours': ['jaipur', 'hampi', 'khajuraho', 'udaipur', 'agra'],
+  Adventure: ['rishikesh', 'leh', 'chitrakote-falls', 'araku-valley'],
+  'Food Experiences': ['kolkata', 'delhi', 'indore', 'lucknow'],
+  'Beach Activities': ['goa', 'gokarna', 'kovalam', 'varkala', 'digha'],
+  Spiritual: ['varanasi', 'amritsar', 'bodh-gaya', 'haridwar', 'ujjain'],
 };
-const STAY_POOL = [
-  'photo-1566073771259-6a8506099945', 'photo-1520250497591-112f2f40a3f4',
-  'photo-1582719508461-905c673771fd', 'photo-1571896349842-33c89424de2d',
-  'photo-1518780664697-55e3ad937233', 'photo-1590073242678-70ee3fc28e8e',
-  'photo-1555854877-bab0e564b8d5', 'photo-1504280390367-361c6d9f38f4',
-];
-const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-const poolImage = (pool, seed, i = 0) => img(pool[(hash(seed) + i) % pool.length]);
+const STATE_POOL = {
+  Jharkhand: ['netarhat', 'ranchi', 'patna', 'rajgir-and-nalanda'],
+  Bihar: ['patna', 'bodh-gaya', 'rajgir-and-nalanda', 'varanasi'],
+  'West Bengal': ['darjeeling', 'kolkata', 'digha', 'shantiniketan'],
+  Gujarat: ['ahmedabad', 'rann-of-kutch', 'somnath', 'dwarka', 'diu'],
+  Rajasthan: ['jaipur', 'udaipur', 'jodhpur', 'jaisalmer', 'pushkar'],
+  Kerala: ['kochi', 'munnar', 'alleppey-alappuzha', 'varkala', 'wayanad'],
+  Karnataka: ['coorg-kodagu', 'hampi', 'gokarna', 'mysuru', 'bengaluru'],
+  Maharashtra: ['mumbai', 'lonavala', 'mahabaleshwar', 'pune', 'nashik'],
+  'Madhya Pradesh': ['khajuraho', 'orchha', 'pachmarhi', 'bhopal', 'ujjain'],
+  'Uttar Pradesh': ['varanasi', 'agra', 'lucknow', 'ayodhya', 'prayagraj'],
+  'Tamil Nadu': ['madurai', 'chennai', 'kodaikanal', 'ooty', 'rameswaram'],
+  Assam: ['guwahati-and-kamakhya', 'kaziranga-national-park', 'majuli'],
+  Odisha: ['puri', 'konark', 'bhubaneswar', 'chilika-lake'],
+  Punjab: ['amritsar', 'chandigarh'],
+  Haryana: ['kurukshetra', 'chandigarh', 'delhi'],
+  Chhattisgarh: ['chitrakote-falls', 'araku-valley'],
+  Telangana: ['hyderabad', 'warangal'],
+  'Andhra Pradesh': ['visakhapatnam', 'vijayawada', 'araku-valley', 'tirupati'],
+  Goa: ['goa', 'gokarna'],
+  Uttarakhand: ['rishikesh', 'nainital', 'mussoorie', 'kedarnath', 'auli'],
+  'Himachal Pradesh': ['manali', 'shimla', 'kasol', 'dalhousie', 'dharamshala-mcleod-ganj'],
+  Meghalaya: ['shillong', 'cherrapunji-sohra'],
+};
+const STAY_POOL = ['udaipur', 'jaipur', 'goa', 'munnar', 'shimla', 'kochi', 'manali', 'pondicherry-puducherry'];
+const hash = (s) => { let h = 0; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h; };
+const poolImage = (pool, seed, i = 0) => `destinations/${pool[(hash(seed) + i * 2) % pool.length]}.webp`;
 
 export const normalizePlace = (s = '') =>
   String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
@@ -1055,7 +1072,8 @@ function exploreItems(meta) {
     reviewCount: 40 + (hash(meta.slug + title) % 260),
     // First card uses the destination's own catalogue photo; the rest
     // rotate the known-good category pool.
-    image: i === 0 && meta.image ? meta.image : poolImage(POOL[category] || POOL['Cultural Tours'], meta.slug, i),
+    image: i === 0 && meta.image ? meta.image
+      : poolImage(STATE_POOL[meta.state] || POOL[category] || POOL['Cultural Tours'], meta.slug + category, i),
     isCurated: Boolean(curated),
   }));
 }
