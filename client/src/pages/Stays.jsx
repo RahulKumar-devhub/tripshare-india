@@ -1,13 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Search, Filter, MapPin, Star, BedDouble, Wifi, Waves, Car, 
   Coffee, Dumbbell, ShieldCheck, Heart, ArrowUpDown, ChevronDown, 
   Sparkles, Check, X, SlidersHorizontal, ArrowRight
 } from 'lucide-react';
-import { staysAPI, savedAPI, formatMoney, formatRating } from '../services/api';
+import { savedAPI, formatMoney, formatRating } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import DestinationSearchInput from '../components/DestinationSearchInput';
-import { FALLBACK_STAYS } from '../data/fallbackData';
+import { staysForPlace, popularStays } from '../data/placeData';
 
 const PROPERTY_TYPES = [
   'All',
@@ -34,52 +34,51 @@ const AMENITY_FILTERS = [
 export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
   const { isAuthenticated, showToast } = useAuth();
 
-  const [stays, setStays] = useState(FALLBACK_STAYS);
-  const [loading, setLoading] = useState(true);
   const [savedStayIds, setSavedStayIds] = useState(new Set());
 
   // Search & Filter State
   const [destination, setDestination] = useState('');
   const [selectedType, setSelectedType] = useState('All');
-  const [maxPrice, setMaxPrice] = useState(15000);
+  const [maxPrice, setMaxPrice] = useState(40000);
   const [minRating, setMinRating] = useState(0);
   const [selectedAmenities, setSelectedAmenities] = useState([]);
   const [sortBy, setSortBy] = useState('recommended');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   useEffect(() => {
-    fetchStays();
-    if (isAuthenticated) {
-      loadSavedStays();
-    }
-  }, [selectedType, maxPrice, minRating, selectedAmenities, sortBy]);
+    if (isAuthenticated) loadSavedStays();
+  }, [isAuthenticated]);
 
-  const fallbackFiltered = () => FALLBACK_STAYS.filter((st) => {
-    const q = destination.trim().toLowerCase();
-    return (!q || [st.name, st.destination, st.city, st.state].join(' ').toLowerCase().includes(q)) &&
+  // Stays are place-specific local data (placeData.js): typing a destination
+  // updates the list immediately (no submit needed). The base list is never
+  // empty — unknown towns get clearly-labelled suggested stays.
+  // Ignore 1-2 typed characters so partial words don't generate odd cities.
+  const effectiveDestination = destination.trim().length >= 3 ? destination.trim() : '';
+  const placeResult = useMemo(
+    () => (effectiveDestination ? staysForPlace(effectiveDestination) : null),
+    [effectiveDestination]
+  );
+  const baseStays = useMemo(
+    () => (placeResult ? placeResult.items : popularStays()),
+    [placeResult]
+  );
+  const stays = useMemo(() => {
+    const filtered = baseStays.filter((st) =>
       (selectedType === 'All' || st.propertyType === selectedType) &&
       st.pricePerNight <= maxPrice && st.rating >= minRating &&
-      selectedAmenities.every((a) => (st.amenities || []).includes(a));
-  });
+      selectedAmenities.every((a) => (st.amenities || []).includes(a)));
+    const sorted = [...filtered];
+    if (sortBy === 'price_asc') sorted.sort((a, b) => a.pricePerNight - b.pricePerNight);
+    else if (sortBy === 'price_desc') sorted.sort((a, b) => b.pricePerNight - a.pricePerNight);
+    else if (sortBy === 'rating_desc') sorted.sort((a, b) => b.rating - a.rating);
+    return sorted;
+  }, [baseStays, selectedType, maxPrice, minRating, selectedAmenities, sortBy]);
 
-  const fetchStays = async () => {
-    setLoading(true);
-    try {
-      const params = {
-        destination: destination.trim(),
-        propertyType: selectedType !== 'All' ? selectedType : '',
-        maxPrice,
-        minRating: minRating > 0 ? minRating : '',
-        amenities: selectedAmenities.join(','),
-        sort: sortBy
-      };
-      const res = await staysAPI.getAll(params);
-      setStays(res?.stays?.length ? res.stays : fallbackFiltered());
-    } catch (err) {
-      setStays(fallbackFiltered());
-    } finally {
-      setLoading(false);
-    }
+  const clearFilters = () => {
+    setSelectedType('All');
+    setMaxPrice(40000);
+    setMinRating(0);
+    setSelectedAmenities([]);
   };
 
   const loadSavedStays = async () => {
@@ -139,10 +138,8 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
     }
   };
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    fetchStays();
-  };
+  // Search already applies on every keystroke; submit just prevents reload.
+  const handleSearchSubmit = (e) => e.preventDefault();
 
   return (
     <div className="min-h-screen bg-[#060910] text-white pt-28 pb-20">
@@ -238,12 +235,7 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                   <Filter className="w-4 h-4 text-saffron-400" /> Refine Stays
                 </span>
                 <button
-                  onClick={() => {
-                    setSelectedType('All');
-                    setMaxPrice(15000);
-                    setMinRating(0);
-                    setSelectedAmenities([]);
-                  }}
+                  onClick={clearFilters}
                   className="text-[11px] text-white/40 hover:text-saffron-400 transition-colors"
                 >
                   Reset all
@@ -258,8 +250,8 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                 </label>
                 <input
                   type="range"
-                  min="1000"
-                  max="20000"
+                  min="500"
+                  max="40000"
                   step="500"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(Number(e.target.value))}
@@ -267,7 +259,7 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                 />
                 <div className="flex justify-between text-[10px] text-white/40 mt-1">
                   <span>₹1,000</span>
-                  <span>₹20,000+</span>
+                  <span>₹40,000+</span>
                 </div>
               </div>
 
@@ -320,30 +312,40 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
 
           {/* Stays Listing Cards */}
           <div className="lg:col-span-9">
-            {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="h-80 bg-white/5 rounded-2xl animate-pulse border border-white/5" />
-                ))}
-              </div>
-            ) : stays.length === 0 ? (
+            <div className="mb-5">
+              <h2 className="text-xl sm:text-2xl font-display font-extrabold text-[#14181F]">
+                {placeResult ? `Stays in ${placeResult.name}` : 'Popular stays across India'}
+              </h2>
+              <p className="text-xs sm:text-sm text-white/60">
+                {placeResult && !placeResult.known
+                  ? `We don’t have verified listings for ${placeResult.name} yet — these are suggested stay types to look for there. Verify the property and price before booking.`
+                  : placeResult
+                    ? `Hotels, hostels, homestays and more in ${placeResult.name}${placeResult.state ? `, ${placeResult.state}` : ''} — prices are estimates, confirm before booking.`
+                    : 'Search any city or town in India — stays update as you type.'}
+              </p>
+              {placeResult && !placeResult.known && placeResult.suggestions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 mt-3">
+                  <span className="text-xs text-white/50">Closest places we cover:</span>
+                  {placeResult.suggestions.map((sug) => (
+                    <button key={sug.slug} onClick={() => setDestination(sug.name)}
+                      className="px-3 py-1 rounded-full bg-white text-[#14181F] text-xs font-bold shadow hover:bg-[#FFF1F4]">
+                      {sug.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {stays.length === 0 ? (
               <div className="py-20 text-center bg-[#0c111d] rounded-3xl border border-white/10 p-8">
                 <BedDouble className="w-12 h-12 text-white/30 mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-white mb-1">No stays match your criteria</h3>
+                <h3 className="text-lg font-bold text-white mb-1">No stays match your filters</h3>
                 <p className="text-xs text-white/50 max-w-md mx-auto mb-4">
-                  Try adjusting your price range, relaxing amenity filters, or searching for other iconic travel hubs like Manali, Goa, or Udaipur.
+                  {placeResult
+                    ? `There are ${baseStays.length} stays listed for ${placeResult.name}, but your type / price / rating / amenity filters removed all of them.`
+                    : 'Your type / price / rating / amenity filters removed every stay.'}
                 </p>
-                <button
-                  onClick={() => {
-                    setSelectedType('All');
-                    setMaxPrice(15000);
-                    setMinRating(0);
-                    setSelectedAmenities([]);
-                    setDestination('');
-                  }}
-                  className="btn-outline text-xs py-2 px-4 rounded-xl"
-                >
-                  Clear All Filters
+                <button onClick={clearFilters} className="btn-outline text-xs py-2 px-4 rounded-xl">
+                  Clear Filters
                 </button>
               </div>
             ) : (
@@ -371,8 +373,13 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                           </button>
                           <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/60 backdrop-blur-md text-white border border-white/10">
-                              {stay.propertyType}{stay.isSample ? ' • Sample' : ''}
+                              {stay.propertyType}
                             </span>
+                            {stay.isSuggested && (
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-[#14181F]">
+                                Suggested stay — verify before booking
+                              </span>
+                            )}
                             {stay.featured && (
                               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-saffron-500 text-white">
                                 Top Pick
@@ -396,10 +403,13 @@ export default function Stays({ onOpenStayBooking, onOpenStayDetail }) {
                             {stay.name}
                           </h3>
 
-                          <p className="text-xs text-white/50 flex items-center gap-1 mb-3">
+                          <p className="text-xs text-white/50 flex items-center gap-1 mb-1">
                             <MapPin className="w-3.5 h-3.5 text-saffron-400 flex-shrink-0" />
-                            <span>{stay.city}, {stay.state}</span>
+                            <span>{stay.area || stay.distanceFromCenter} · {stay.city}, {stay.state}</span>
                           </p>
+                          {stay.description && (
+                            <p className="text-xs text-white/50 line-clamp-2 mb-3">{stay.description}</p>
+                          )}
 
                           {/* Amenity Chips */}
                           <div className="flex items-center gap-1.5 flex-wrap mb-4">

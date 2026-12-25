@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Users, Sparkles, Search, Filter, ShieldCheck, Heart, UserPlus, 
   Send, CheckCircle, XCircle, Clock, MessageSquare, ArrowRight, 
@@ -7,7 +7,212 @@ import {
 import { buddiesAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import BuddyCard from '../components/BuddyCard';
-import { FALLBACK_BUDDIES, orFallback } from '../data/fallbackData';
+import { FALLBACK_BUDDIES } from '../data/fallbackData';
+import { ALL_DESTINATIONS } from '../data/destinationUtils';
+
+/* BUDDY_SCORING_START */
+/* ------------------------------------------------------------------ */
+/* Client-side buddy matching. Whatever list the API (or fallback)    */
+/* returns is enriched deterministically and RESCORED here against    */
+/* the criteria on screen, so changing destination / budget /         */
+/* activity / style visibly re-ranks the cards even when the server   */
+/* returns the same people (or nothing at all).                       */
+/* Score (raw 0-100, shown mapped to 45-98):                          */
+/*   destination 35 (exact place) / 22 (same state) / 14 (same region)*/
+/*   activity-interest overlap 25 · budget 20 (adjacent 10) · style 20*/
+/* ------------------------------------------------------------------ */
+
+const ACTIVITY_INTERESTS = {
+  'High Altitude Trekking': ['Trekking', 'Mountains'],
+  'Road Trip': ['Road Trips'],
+  'Beach & Chill': ['Beaches'],
+  'Spiritual & Heritage': ['Spiritual', 'Culture', 'Heritage'],
+  'Wildlife Safari': ['Wildlife']
+};
+
+const BUDGET_ORDER = { Budget: 0, Moderate: 1, Comfort: 2 };
+const BUDGET_LABEL = { Budget: 'Backpacker', Moderate: 'Mid-Range', Comfort: 'Comfort' };
+const STYLE_POOL = ['Backpacker', 'Adventure', 'Roadtripper', 'Solo Explorer', 'Cultural', 'Weekend Escaper', 'Luxury'];
+const INTEREST_POOL = ['Trekking', 'Mountains', 'Road Trips', 'Beaches', 'Spiritual', 'Culture', 'Heritage', 'Wildlife', 'Photography', 'Food', 'Camping', 'Yoga'];
+const UPCOMING_POOL = ['Darjeeling', 'Goa', 'Manali', 'Jaipur', 'Varanasi', 'Udaipur', 'Rishikesh', 'Munnar', 'Hampi', 'Spiti Valley', 'Kolkata', 'Shillong', 'Leh', 'Pondicherry (Puducherry)', 'Coorg (Kodagu)', 'Amritsar', 'Kochi', 'Jaisalmer', 'Gokarna', 'Gangtok'];
+const LANGUAGE_POOL = ['Bengali', 'Tamil', 'Telugu', 'Marathi', 'Kannada', 'Malayalam', 'Punjabi', 'Gujarati', 'Odia', 'Assamese'];
+
+// Extra sample profiles (flagged isSample, like FALLBACK_BUDDIES) so the
+// ranking has real variety when the API returns only a handful of people.
+const EXTRA_SAMPLE_BUDDIES = [
+  { _id: 'sample-buddy-7', isSample: true, fullName: 'Arjun Banerjee', city: 'Kolkata', travelStyle: 'Roadtripper', verified: true, interests: ['Road Trips', 'Mountains', 'Photography'], bio: 'Weekend driver on the Siliguri–Darjeeling road; tea stops are non-negotiable.', budgetLevel: 'Budget', upcomingDestinations: ['Darjeeling', 'Gangtok'], languages: ['Bengali', 'Hindi', 'English'] },
+  { _id: 'sample-buddy-8', isSample: true, fullName: 'Ishita Rao', city: 'Pune', travelStyle: 'Weekend Escaper', verified: true, interests: ['Beaches', 'Food', 'Yoga'], bio: 'Beach mornings, fish thali afternoons. Goa most long weekends.', budgetLevel: 'Moderate', upcomingDestinations: ['Goa', 'Gokarna'], languages: ['Marathi', 'Hindi', 'English'] },
+  { _id: 'sample-buddy-9', isSample: true, fullName: 'Vikram Rao', city: 'Bengaluru', travelStyle: 'Adventure', verified: true, interests: ['Trekking', 'Wildlife', 'Camping'], bio: 'Western Ghats trekker; safari bookings and camp cooking are my thing.', budgetLevel: 'Moderate', upcomingDestinations: ['Coorg (Kodagu)', 'Munnar'], languages: ['Kannada', 'Hindi', 'English'] },
+  { _id: 'sample-buddy-10', isSample: true, fullName: 'Naina Kapoor', city: 'Delhi', travelStyle: 'Backpacker', verified: true, interests: ['Spiritual', 'Culture', 'Heritage'], bio: 'Old-city lanes, morning aartis and train journeys on a dorm budget.', budgetLevel: 'Budget', upcomingDestinations: ['Varanasi', 'Jaipur'], languages: ['Hindi', 'Punjabi', 'English'] },
+  { _id: 'sample-buddy-11', isSample: true, fullName: 'Aditya Menon', city: 'Kochi', travelStyle: 'Solo Explorer', verified: true, interests: ['Beaches', 'Food', 'Photography'], bio: 'Slow coastal trips, homestays over hotels, camera always charged.', budgetLevel: 'Comfort', upcomingDestinations: ['Goa', 'Kochi'], languages: ['Malayalam', 'Hindi', 'English'] },
+  { _id: 'sample-buddy-12', isSample: true, fullName: 'Tanvi Deshmukh', city: 'Mumbai', travelStyle: 'Cultural', verified: true, interests: ['Heritage', 'Food', 'Culture'], bio: 'Fort walks and bazaar trails; planning a Rajasthan heritage loop.', budgetLevel: 'Moderate', upcomingDestinations: ['Udaipur', 'Hampi'], languages: ['Marathi', 'Hindi', 'English'] }
+];
+
+const hashName = (name = '') => {
+  let h = 5381;
+  for (const c of String(name)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+  return h;
+};
+// Deterministic distinct picks from a pool, seeded by the name hash.
+const pickN = (pool, h, n, salt) => {
+  const out = [];
+  let i = (h + salt * 101) % pool.length;
+  while (out.length < Math.min(n, pool.length)) {
+    if (!out.includes(pool[i])) out.push(pool[i]);
+    i = (i + 1 + ((h >>> (salt % 12)) % 5)) % pool.length;
+  }
+  return out;
+};
+const norm = (s = '') => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+function normalizeBudget(v) {
+  const s = String(v || '').toLowerCase();
+  if (/comfort|luxury|premium/.test(s)) return 'Comfort';
+  if (/moderate|mid/.test(s)) return 'Moderate';
+  if (/budget|backpack/.test(s)) return 'Budget';
+  return null;
+}
+
+// Catalogue lookup for a place name ("Darjeeling", "spiti", "West Bengal").
+function lookupPlace(text) {
+  const q = norm(text);
+  if (!q) return null;
+  return (
+    ALL_DESTINATIONS.find((d) => norm(d.name) === q || norm(d.slug) === q.replace(/ /g, '-')) ||
+    ALL_DESTINATIONS.find((d) => norm(d.name).includes(q) || q.includes(norm(d.name))) ||
+    ALL_DESTINATIONS.find((d) => norm(d.state) === q) ||
+    null
+  );
+}
+
+// Fill any missing matching fields deterministically (same person -> same
+// profile on every render/visit). Real API fields always win.
+function enrichBuddy(item = {}) {
+  const user = item.user || item;
+  const name = user.fullName || user.name || 'Traveller';
+  const h = hashName(name);
+  const interests = Array.isArray(user.interests) && user.interests.length
+    ? user.interests : pickN(INTEREST_POOL, h, 3, 1);
+  const budgetLevel = normalizeBudget(user.budgetLevel || user.budget) || ['Budget', 'Moderate', 'Comfort'][h % 3];
+  const travelStyle = user.travelStyle || STYLE_POOL[(h >>> 3) % STYLE_POOL.length];
+  const fromTrips = (item.upcomingTrips || user.upcomingTrips || [])
+    .map((t) => (typeof t === 'string' ? t : t?.destination || t?.toCity || t?.name)).filter(Boolean);
+  const upcomingDestinations =
+    (Array.isArray(user.upcomingDestinations) && user.upcomingDestinations.length && user.upcomingDestinations) ||
+    (Array.isArray(item.upcomingDestinations) && item.upcomingDestinations.length && item.upcomingDestinations) ||
+    (fromTrips.length && fromTrips) ||
+    pickN(UPCOMING_POOL, h, 2, 2);
+  const languages = Array.isArray(user.languages) && user.languages.length
+    ? user.languages : ['Hindi', 'English', ...pickN(LANGUAGE_POOL, h, 1, 3)];
+  const enrichedUser = {
+    ...user, fullName: name, interests, budgetLevel, travelStyle,
+    upcomingDestinations, languages, city: user.city || 'India'
+  };
+  return {
+    ...item,
+    _id: item._id || user._id,
+    user: enrichedUser,
+    upcomingDestinations,
+    upcomingTrips: upcomingDestinations.map((destination) => ({ destination }))
+  };
+}
+
+const INTEREST_ALIASES = { temple: 'spiritual', temples: 'spiritual', history: 'heritage', beach: 'beaches', 'road trip': 'road trips', trek: 'trekking', mountain: 'mountains' };
+const canonInterest = (s) => INTEREST_ALIASES[norm(s)] || norm(s);
+
+function scoreBuddy(rawItem, criteria) {
+  const item = enrichBuddy(rawItem);
+  const user = item.user;
+  const reasons = [];
+
+  // 1) Destination — 35 exact / 22 same state / 14 same region.
+  let destPts = 0;
+  const query = String(criteria.destination || '').trim();
+  if (!query) {
+    destPts = 12; // neutral: no place chosen yet, other factors decide
+  } else {
+    const wanted = lookupPlace(query);
+    let best = null;
+    for (const place of user.upcomingDestinations) {
+      const entry = lookupPlace(place);
+      let pts = 0; let reason = null;
+      if (norm(place) === norm(query) || (wanted && entry && entry.slug === wanted.slug) ||
+          norm(place).includes(norm(query)) || norm(query).includes(norm(place))) {
+        pts = 35; reason = `Also heading to ${place}`;
+      } else if (wanted && entry && entry.state === wanted.state) {
+        pts = 22; reason = `Heading to ${place} — same state (${entry.state})`;
+      } else if (wanted && entry && entry.region === wanted.region) {
+        pts = 14; reason = `Heading to ${place} in the same region`;
+      }
+      if (!best || pts > best.pts) best = { pts, reason };
+    }
+    destPts = best?.pts || 0;
+    if (best?.reason) reasons.push(best.reason);
+  }
+
+  // 2) Activity-interest overlap — up to 25.
+  const wantedInterests = ACTIVITY_INTERESTS[criteria.activity] || [];
+  const shared = user.interests.filter((i) =>
+    wantedInterests.some((w) => canonInterest(w) === canonInterest(i)));
+  const interestPts = wantedInterests.length
+    ? Math.round((shared.length / wantedInterests.length) * 25) : 0;
+  shared.slice(0, 2).forEach((i) => reasons.push(`Shares ${i} interest`));
+
+  // 3) Budget — 20 same tier, 10 adjacent tier.
+  const budgetDiff = Math.abs((BUDGET_ORDER[user.budgetLevel] ?? 1) - (BUDGET_ORDER[criteria.budgetLevel] ?? 0));
+  const budgetPts = budgetDiff === 0 ? 20 : budgetDiff === 1 ? 10 : 0;
+  if (budgetDiff === 0) reasons.push(`Same budget: ${BUDGET_LABEL[user.budgetLevel]}`);
+  else if (budgetDiff === 1) reasons.push(`Close budget: ${BUDGET_LABEL[user.budgetLevel]}`);
+
+  // 4) Travel style — 20 exact.
+  const stylePts = norm(user.travelStyle) === norm(criteria.travelStyle) ? 20 : 0;
+  if (stylePts) reasons.push(`Same style: ${user.travelStyle}`);
+
+  if (reasons.length < 2) reasons.push(`Heading to ${user.upcomingDestinations[0]}`);
+  if (reasons.length < 2) reasons.push(`Speaks ${user.languages.join(', ')}`);
+
+  const raw = destPts + interestPts + budgetPts + stylePts; // 0-100
+  const matchScore = Math.round(45 + (raw / 100) * 53);     // shown 45-98
+  return {
+    ...item, matchScore, compatibility: matchScore, compatibilityScore: matchScore,
+    matchReasons: reasons.slice(0, 4), commonInterests: shared,
+    _rawScore: raw, _destPts: destPts
+  };
+}
+
+function scoreBuddies(list, criteria) {
+  return (list || [])
+    .map((b) => scoreBuddy(b, criteria))
+    .sort((a, b) => b._rawScore - a._rawScore || b._destPts - a._destPts ||
+      String(a.user.fullName).localeCompare(String(b.user.fullName)));
+}
+
+// If the API returns fewer than 8 people, top the pool up with the sample
+// buddies (deduped by name) so re-ranking always has variety to show.
+function mergeBuddyPool(apiList) {
+  const list = Array.isArray(apiList) ? apiList : [];
+  if (list.length >= 8) return list;
+  const seen = new Set(list.map((b) => norm((b.user || b).fullName || (b.user || b).name)));
+  const extras = [...FALLBACK_BUDDIES, ...EXTRA_SAMPLE_BUDDIES]
+    .filter((b) => !seen.has(norm(b.fullName)));
+  return [...list, ...extras];
+}
+/* BUDDY_SCORING_END */
+
+// Initials-on-gradient avatar (no stock photos of strangers).
+function InitialsAvatar({ name = '', size = 44 }) {
+  const hue = hashName(name) % 360;
+  const initials = name.trim().split(/\s+/).slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '').join('') || 'T';
+  return (
+    <div aria-hidden style={{
+      width: size, height: size, borderRadius: '50%', flexShrink: 0,
+      background: `linear-gradient(135deg, hsl(${hue} 75% 55%), hsl(${(hue + 45) % 360} 80% 45%))`,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      color: '#fff', fontWeight: 700, fontSize: size * 0.36
+    }}>{initials}</div>
+  );
+}
 
 export default function TravelBuddy({ 
   onOpenProfile, 
@@ -30,9 +235,13 @@ export default function TravelBuddy({
     travelStyle: 'Backpacker'
   });
 
-  // Results & lists
-  const [matchedBuddies, setMatchedBuddies] = useState(FALLBACK_BUDDIES);
-  const [allBuddies, setAllBuddies] = useState(FALLBACK_BUDDIES);
+  // Results & lists. The pool is whatever the API/fallback returned;
+  // scores + order are derived from the criteria on every change, so
+  // editing any factor (or Recalculate) visibly re-ranks the cards.
+  const [buddyPool, setBuddyPool] = useState(() => mergeBuddyPool([]));
+  const matchedBuddies = useMemo(
+    () => scoreBuddies(buddyPool, matchCriteria), [buddyPool, matchCriteria]);
+  const allBuddies = matchedBuddies;
   const [requests, setRequests] = useState({ received: [], sent: [] });
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
@@ -48,14 +257,9 @@ export default function TravelBuddy({
     if (isAuthenticated && activeTab !== 'requests') fetchRequests();
   }, [activeTab, isAuthenticated]);
 
-  const ACTIVITY_INTERESTS = {
-    'High Altitude Trekking': ['Trekking', 'Mountains'],
-    'Road Trip': ['Road Trips'],
-    'Beach & Chill': ['Beaches'],
-    'Spiritual & Heritage': ['Spiritual', 'Culture', 'Heritage'],
-    'Wildlife Safari': ['Wildlife']
-  };
-
+  // Fetch the candidate pool from the API, then rescore it client-side
+  // against the current criteria (see scoreBuddies). Recalculate calls
+  // this again; criteria edits alone already re-rank via useMemo above.
   const runMatchmaker = async () => {
     setLoading(true);
     try {
@@ -65,9 +269,9 @@ export default function TravelBuddy({
         travelStyle: matchCriteria.travelStyle,
         interests: ACTIVITY_INTERESTS[matchCriteria.activity] || []
       });
-      setMatchedBuddies(orFallback(res?.buddies, FALLBACK_BUDDIES));
+      setBuddyPool(mergeBuddyPool(res?.buddies));
     } catch (err) {
-      setMatchedBuddies(FALLBACK_BUDDIES);
+      setBuddyPool(mergeBuddyPool([]));
     } finally {
       setLoading(false);
     }
@@ -77,9 +281,9 @@ export default function TravelBuddy({
     setLoading(true);
     try {
       const res = await buddiesAPI.getAll();
-      setAllBuddies(orFallback(res?.buddies, FALLBACK_BUDDIES));
+      setBuddyPool(mergeBuddyPool(res?.buddies));
     } catch (err) {
-      setAllBuddies(FALLBACK_BUDDIES);
+      setBuddyPool(mergeBuddyPool([]));
     } finally {
       setLoading(false);
     }
@@ -336,7 +540,7 @@ export default function TravelBuddy({
               </span>
             </div>
 
-            {loading ? (
+            {loading && matchedBuddies.length === 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="h-96 rounded-2xl bg-white/5 animate-pulse border border-white/10" />
@@ -376,7 +580,7 @@ export default function TravelBuddy({
               </span>
             </div>
 
-            {loading ? (
+            {loading && allBuddies.length === 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="h-96 rounded-2xl bg-white/5 animate-pulse border border-white/10" />
@@ -426,11 +630,7 @@ export default function TravelBuddy({
                         onClick={() => onOpenProfile(req.fromUser)}
                         className="flex items-center gap-3 cursor-pointer"
                       >
-                        <img loading="lazy" decoding="async"
-                          src={req.fromUser?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb'}
-                          alt={req.fromUser?.fullName}
-                          className="w-11 h-11 rounded-full object-cover border border-white/10"
-                        />
+                        <InitialsAvatar name={req.fromUser?.fullName || ''} />
                         <div>
                           <h4 className="text-sm font-bold text-white hover:text-saffron-400 transition-colors">
                             {req.fromUser?.fullName}
@@ -490,11 +690,7 @@ export default function TravelBuddy({
                         onClick={() => onOpenProfile(req.toUser)}
                         className="flex items-center gap-3 cursor-pointer"
                       >
-                        <img loading="lazy" decoding="async"
-                          src={req.toUser?.profileImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d'}
-                          alt={req.toUser?.fullName}
-                          className="w-11 h-11 rounded-full object-cover border border-white/10"
-                        />
+                        <InitialsAvatar name={req.toUser?.fullName || ''} />
                         <div>
                           <h4 className="text-sm font-bold text-white hover:text-saffron-400 transition-colors">
                             {req.toUser?.fullName}

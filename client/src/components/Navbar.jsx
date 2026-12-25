@@ -90,15 +90,28 @@ export default function Navbar({
           onClick={() => handleNav('home')}
           className="flex items-center gap-1.5 sm:gap-2.5 text-left focus:outline-none group shrink min-w-0"
         >
-          <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-xl sm:rounded-2xl bg-saffron-500 flex items-center justify-center shadow-lg shadow-saffron-500/25 group-hover:scale-105 transition-transform">
-            <Compass className="w-5 h-5 text-white" />
-          </div>
+          {/* Logo mark: gradient rounded square, pin + dotted route
+              (same artwork as public/logo.svg / favicon.svg) */}
+          <svg viewBox="0 0 64 64" aria-hidden="true"
+            className="w-9 h-9 sm:w-11 sm:h-11 shrink-0 drop-shadow-[0_6px_16px_rgba(255,51,85,0.35)] group-hover:scale-105 transition-transform">
+            <defs>
+              <linearGradient id="ts-logo-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor="#FF3355" />
+                <stop offset="1" stopColor="#FF7A45" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ts-logo-grad)" />
+            <path d="M15 49 C 21 42, 27 44, 33 37" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" strokeDasharray="0.1 7.5" opacity="0.95" />
+            <circle cx="15" cy="49" r="3.6" fill="#FFFFFF" />
+            <path d="M42 37 C 42 37, 30.5 25, 30.5 17.8 a 11.5 11.5 0 1 1 23 0 C 53.5 25, 42 37, 42 37 Z" fill="#FFFFFF" />
+            <circle cx="42" cy="17.8" r="4.6" fill="#FF3355" />
+          </svg>
           <div>
-            <div className="font-display text-[15px] sm:text-lg font-extrabold text-white leading-none tracking-tight whitespace-nowrap">
-              Trip<span className="text-saffron-500">share</span> India
+            <div className="font-display text-[16px] sm:text-[19px] font-extrabold text-[#14181F] leading-none tracking-tight whitespace-nowrap">
+              TripShare
             </div>
-            <div className="hidden 2xl:block text-[10px] text-white/40 tracking-wider uppercase font-semibold mt-0.5 whitespace-nowrap">
-              Travel & Buddy Ecosystem
+            <div className="text-[9px] sm:text-[10px] text-[#FF3355] tracking-[0.42em] uppercase font-bold mt-1 whitespace-nowrap">
+              India
             </div>
           </div>
         </button>

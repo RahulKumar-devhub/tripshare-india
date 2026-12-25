@@ -31,7 +31,7 @@ dashboard behind it.
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18 + Vite, Tailwind CSS, GSAP + Lenis (scroll/reveal motion), Three.js (hero globe), Lucide icons |
+| Frontend | React 18 + Vite, Tailwind CSS, GSAP + ScrollTrigger (scroll reveal, card tilt, magnetic buttons, hero parallax, animated counters, page transitions) + Lenis smooth scroll (desktop), CSS marquee/skeleton shimmer, Three.js (hero globe), Lucide icons |
 | Backend | Node.js + Express REST API, Socket.io (realtime chat) |
 | Database | MongoDB + Mongoose |
 | Auth | JWT + bcrypt password hashing |

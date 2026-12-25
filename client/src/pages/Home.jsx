@@ -13,7 +13,22 @@ import DestinationSearchInput from '../components/DestinationSearchInput';
 import TripCard from '../components/TripCard';
 import { tripsAPI, destinationsAPI, buddiesAPI, storiesAPI, staysAPI, experiencesAPI, formatMoney, formatDate } from '../services/api';
 import { FALLBACK_TRIPS, FALLBACK_EXPERIENCES, FALLBACK_BUDDIES, FALLBACK_STAYS, FALLBACK_STORIES, FALLBACK_STATS, orFallback } from '../data/fallbackData';
-import { topDestinations, mergeDestinations, formatRating } from '../data/destinationUtils';
+import { iconicDestinations, mergeDestinations, formatRating } from '../data/destinationUtils';
+
+// Initials-on-gradient avatar (deterministic hue by name — no stock photos).
+function InitialsAvatar({ name = '', className = '' }) {
+  let h = 5381;
+  for (const c of String(name)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+  const hue = h % 360;
+  const initials = String(name).trim().split(/\s+/).slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '').join('') || 'T';
+  return (
+    <div aria-hidden className={`${className} shrink-0 flex items-center justify-center text-white font-bold`}
+      style={{ background: `linear-gradient(135deg, hsl(${hue} 75% 55%), hsl(${(hue + 45) % 360} 80% 45%))` }}>
+      {initials}
+    </div>
+  );
+}
 
 export default function Home({ 
   onOpenTripDetail, 
@@ -29,7 +44,7 @@ export default function Home({
   // live API data replaces it when the backend has data.
   const [featuredTrips, setFeaturedTrips] = useState(FALLBACK_TRIPS.slice(0, 3));
   const [featuredBuddies, setFeaturedBuddies] = useState(FALLBACK_BUDDIES.slice(0, 3));
-  const [featuredDestinations, setFeaturedDestinations] = useState(topDestinations(6));
+  const [featuredDestinations, setFeaturedDestinations] = useState(() => iconicDestinations());
   const [featuredStays, setFeaturedStays] = useState(FALLBACK_STAYS.slice(0, 4));
   const [featuredExperiences, setFeaturedExperiences] = useState(FALLBACK_EXPERIENCES.slice(0, 4));
   const [stories, setStories] = useState(FALLBACK_STORIES.slice(0, 4));
@@ -82,10 +97,10 @@ export default function Home({
       setFeaturedTrips(orFallback(val(tripsRes, 'trips'), FALLBACK_TRIPS).slice(0, 3));
       setFeaturedBuddies(orFallback(val(buddiesRes, 'buddies'), FALLBACK_BUDDIES).slice(0, 3));
       const apiDests = val(destsRes, 'destinations') || [];
+      // Curated diverse six (Manali/Goa/Jaipur/Varanasi/Udaipur/Darjeeling)
+      // from the catalogue — catalogue photo/category/rating win over API.
       setFeaturedDestinations(
-        apiDests.length
-          ? mergeDestinations(apiDests).sort((a, b) => b.rating - a.rating).slice(0, 6)
-          : topDestinations(6)
+        apiDests.length ? iconicDestinations(mergeDestinations(apiDests)) : iconicDestinations()
       );
       setFeaturedStays(orFallback(val(staysRes, 'stays'), FALLBACK_STAYS).slice(0, 4));
       setFeaturedExperiences(orFallback(val(expRes, 'events'), FALLBACK_EXPERIENCES).slice(0, 4));
@@ -126,6 +141,7 @@ export default function Home({
       {/* HERO: big photo, strong overlay, white headline (approved design) */}
       <section className="ts-on-photo relative overflow-hidden">
         <img
+          data-hero-parallax
           src="hero.webp"
           alt="Himalayan mountains"
           className="absolute inset-0 w-full h-full object-cover"
@@ -270,6 +286,20 @@ export default function Home({
           </div>
         </div>
       </section>
+
+
+      {/* Destination marquee (CSS animation, pauses on hover) */}
+      <div className="ts-marquee bg-[#FFF7F9] border-b border-[#F6E3E9] py-3" aria-hidden="true">
+        <div className="ts-marquee-track text-sm font-bold tracking-wide text-[#FF3355]">
+          {[...Array(2)].map((_, k) => (
+            <span key={k} className="flex gap-10 pr-10">
+              {['Manali','Goa','Varanasi','Jaipur','Darjeeling','Udaipur','Rishikesh','Hampi','Shillong','Kanyakumari','Jaisalmer','Munnar'].map((n) => (
+                <span key={n} className="whitespace-nowrap">✦ {n}</span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* SECTION C: STATS */}
       <section className="py-10 bg-white border-b border-[#EEF1F5]">
@@ -529,11 +559,7 @@ export default function Home({
                   className="ts-card p-5 bg-[#0c111d] border border-white/10 rounded-3xl shadow-xl flex items-center justify-between flex-wrap gap-4 hover:border-saffron-500/30"
                 >
                   <div className="flex items-center gap-4">
-                    <img loading="lazy" decoding="async"
-                      src={buddy.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
-                      alt={buddy.fullName}
-                      className="w-14 h-14 rounded-2xl object-cover border border-white/15"
-                    />
+                    <InitialsAvatar name={buddy.fullName || buddy.name || buddy.user?.fullName || ''} className="w-14 h-14 rounded-2xl text-lg border border-white/15" />
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-bold text-[#14181F]">{buddy.fullName || buddy.name}</h3>
@@ -792,11 +818,7 @@ export default function Home({
                 className="ts-card p-6 sm:p-8 bg-[#0c111d] border border-white/10 rounded-3xl shadow-2xl space-y-4"
               >
                 <div className="flex items-center gap-3">
-                  <img loading="lazy" decoding="async"
-                    src={story.author?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
-                    alt={story.author?.fullName || story.author?.name || 'Fellow Traveller'}
-                    className="w-11 h-11 rounded-full object-cover border border-white/15"
-                  />
+                  <InitialsAvatar name={story.author?.fullName || story.author?.name || 'Fellow Traveller'} className="w-11 h-11 rounded-full text-sm border border-white/15" />
                   <div>
                     <h3 className="text-sm font-bold text-white">{story.author?.fullName || story.author?.name || 'Fellow Traveller'}</h3>
                     <p className="text-[11px] text-white/50">{story.destination || story.location} • {story.tripDuration || 'Trip story'}</p>

@@ -158,7 +158,32 @@ const DESTINATIONS = [
     places: ['White Town French quarter walk', 'Promenade Beach sunrise', 'Sri Aurobindo Ashram', 'Auroville and Matrimandir viewing point', 'Paradise Beach boat ride', 'Serenity Beach surfing', 'Manakula Vinayagar Temple', 'Cafe-hopping on Mission Street'],
     stay: 'White Town for charm; Serenity Beach side for surf stays', food: ['French bakeries and crepes', 'Tamil meals on banana leaf', 'Seafood at beach shacks'],
     packing: ['Light cottons and hat', 'Beachwear and sunscreen', 'Bicycle-friendly clothes — cycling is the best way around'],
-    tip: 'Rent a bicycle in White Town; most sights, cafes and the promenade are within 2 km.' }
+    tip: 'Rent a bicycle in White Town; most sights, cafes and the promenade are within 2 km.' },
+  { name: 'Netarhat', aliases: ['netarhat'], bestSeason: 'October to March', perDay: 1400,
+    places: ['Magnolia Point for the famous Netarhat sunset', 'Sunrise Point near the Netarhat Residential School', 'Upper Ghaghri Falls picnic spot', 'Lower Ghaghri Falls trek', 'Koel River viewpoint', 'Pine forest walk and Lodh Falls day trip'],
+    stay: 'Jharkhand Tourism hotel / forest rest house in Netarhat; book early, options are few', food: ['Jharkhandi thali', 'Litti chokha', 'Local dhaba meals on the Latehar road'],
+    packing: ['Warm jacket (hill station nights)', 'Torch for early sunrise walks', 'Cash — few ATMs/card machines'],
+    tip: 'Netarhat is the Queen of Chotanagpur: sunrise and sunset points are the whole show, reach Magnolia Point 30 minutes early.' },
+  { name: 'Bhagalpur', aliases: ['bhagalpur'], bestSeason: 'October to March', perDay: 1300,
+    places: ['Vikramshila University ruins near Antichak (ancient Buddhist university)', 'Ajgaibinath Dham, Sultanganj', 'Vikramshila Gangetic Dolphin Sanctuary boat ride', 'Kuppa Ghat on the Ganga', 'Budhanath Temple', 'Bhagalpur silk (Tussar) weaving lanes'],
+    stay: 'Hotels near Bhagalpur railway station / Tilka Manjhi Chowk', food: ['Litti chokha', 'Sattu paratha', 'Bihari thali and peda sweets'],
+    packing: ['Light cottons', 'Walking shoes for ruins', 'Cash for local transport'],
+    tip: 'Combine Bhagalpur with Sultanganj and Vikramshila in one day by cab; dolphin sightings are best in winter mornings.' },
+  { name: 'Ranchi', aliases: ['ranchi'], bestSeason: 'October to March', perDay: 1500,
+    places: ['Hundru Falls', 'Jonha Falls', 'Dassam Falls', 'Rock Garden and Kanke Dam', 'Tagore Hill viewpoint', 'Jagannath Temple, Dhurwa'],
+    stay: 'Hotels near Main Road / Lalpur', food: ['Jharkhandi thali', 'Dhuska with aloo sabzi', 'Litti chokha'],
+    packing: ['Grip shoes for wet waterfall rocks', 'Light jacket', 'Daypack'],
+    tip: 'Waterfalls are 40-50 km out; hire a cab for the Hundru-Jonha-Dassam circuit in one day.' },
+  { name: 'Kasol', aliases: ['kasol', 'parvati valley'], bestSeason: 'March to June, September to November', perDay: 1500,
+    places: ['Parvati River cafes in Kasol', 'Chalal village walk across the bridge', 'Manikaran Sahib Gurudwara and hot springs', 'Tosh village day trip', 'Kheerganga trek (overnight)', 'Malana village visit (respect local rules)'],
+    stay: 'Riverside hostels/guesthouses in Kasol or Chalal', food: ['Israeli cafe food', 'Thukpa and momos', 'Himachali siddu'],
+    packing: ['Trekking shoes', 'Warm layer', 'Cash — ATMs are limited'],
+    tip: 'Base in Kasol/Chalal and day-trip Tosh and Manikaran; Kheerganga needs a full day up and down.' },
+  { name: 'Spiti Valley', aliases: ['spiti', 'kaza'], bestSeason: 'May to October', perDay: 2600,
+    places: ['Key Monastery', 'Kibber and Chicham Bridge', 'Hikkim post office and Langza Buddha', 'Komic village', 'Chandratal Lake (seasonal)', 'Tabo Monastery and Dhankar'],
+    stay: 'Homestays in Kaza; book fuel/cash in advance', food: ['Thukpa and skyu', 'Butter tea', 'Seabuckthorn juice'],
+    packing: ['Heavy warm layers', 'Sunscreen and lip balm', 'Altitude medicines'],
+    tip: 'Acclimatise in Kaza first; roads close in winter and fuel stations are rare.' },
 ];
 
 const INTEREST_ACTIVITIES = {
@@ -315,7 +340,10 @@ function generateOfflinePlan(input = {}) {
     itinerary,
     packingTips,
     bestSeason: known ? known.bestSeason : 'October to March is pleasant for most of India; check local weather before booking',
-    note: 'AI key not connected \u2014 smart offline planner. Add OPENAI_API_KEY (or GEMINI_API_KEY) on the server for live GPT itineraries.'
+    knownDestination: Boolean(known),
+    note: known
+      ? 'Smart offline planner with real places for this destination. Add OPENAI_API_KEY (or GEMINI_API_KEY) on the server for live GPT itineraries.'
+      : 'Limited data: we do not have curated places for this destination yet, so this is a general framework — verify places locally or try a nearby known destination.'
   };
 }
 

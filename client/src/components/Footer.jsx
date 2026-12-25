@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { Compass, ShieldCheck, Heart, MapPin, Users, BookOpen } from 'lucide-react';
+import { ShieldCheck, Heart, MapPin, Users, BookOpen } from 'lucide-react';
 
 export default function Footer({ onNavigate, setActiveView }) {
   // App.jsx passes onNavigate (same prop Navbar/pages use); setActiveView
@@ -19,19 +19,27 @@ export default function Footer({ onNavigate, setActiveView }) {
           {/* Brand Col */}
           <div style={{ maxWidth: '340px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: '#FF3355',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <Compass color="#ffffff" size={20} />
-              </div>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: '#14181F' }}>
-                Trip<span style={{ color: 'var(--saffron)' }}>share</span> India
+              {/* Same mark as Navbar / public/logo.svg */}
+              <svg viewBox="0 0 64 64" width="42" height="42" aria-hidden="true" style={{ flexShrink: 0, filter: 'drop-shadow(0 6px 16px rgba(255,51,85,0.30))' }}>
+                <defs>
+                  <linearGradient id="ts-footer-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stopColor="#FF3355" />
+                    <stop offset="1" stopColor="#FF7A45" />
+                  </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ts-footer-grad)" />
+                <path d="M15 49 C 21 42, 27 44, 33 37" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" strokeDasharray="0.1 7.5" opacity="0.95" />
+                <circle cx="15" cy="49" r="3.6" fill="#FFFFFF" />
+                <path d="M42 37 C 42 37, 30.5 25, 30.5 17.8 a 11.5 11.5 0 1 1 23 0 C 53.5 25, 42 37, 42 37 Z" fill="#FFFFFF" />
+                <circle cx="42" cy="17.8" r="4.6" fill="#FF3355" />
+              </svg>
+              <span>
+                <span style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 800, color: '#14181F', lineHeight: 1, letterSpacing: '-0.01em' }}>
+                  TripShare
+                </span>
+                <span style={{ display: 'block', fontSize: '0.62rem', fontWeight: 700, color: '#FF3355', letterSpacing: '0.42em', textTransform: 'uppercase', marginTop: '4px' }}>
+                  India
+                </span>
               </span>
             </div>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1.25rem' }}>

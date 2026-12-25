@@ -159,6 +159,73 @@ function pruneStaleTriggers() {
   });
 }
 
+
+// --- Visible interactivity: tilt, magnetic buttons, parallax, cursor glow ---
+const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+function cardTilt() {
+  if (!finePointer()) return;
+  gsap.utils.toArray('.ts-card').forEach((card) => {
+    if (card.dataset.tsTilt) return;
+    card.dataset.tsTilt = '1';
+    card.style.transformStyle = 'preserve-3d';
+    const rx = gsap.quickTo(card, 'rotationX', { duration: 0.45, ease: 'power3.out' });
+    const ry = gsap.quickTo(card, 'rotationY', { duration: 0.45, ease: 'power3.out' });
+    const ty = gsap.quickTo(card, 'y', { duration: 0.45, ease: 'power3.out' });
+    gsap.set(card, { transformPerspective: 900 });
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      ry(px * 7); rx(-py * 7); ty(-6);
+    });
+    card.addEventListener('pointerleave', () => { rx(0); ry(0); ty(0); });
+  });
+}
+
+function magneticButtons() {
+  if (!finePointer()) return;
+  gsap.utils.toArray('.btn-saffron, .ts-btn').forEach((btn) => {
+    if (btn.dataset.tsMagnetic) return;
+    btn.dataset.tsMagnetic = '1';
+    const xTo = gsap.quickTo(btn, 'x', { duration: 0.35, ease: 'power3.out' });
+    const yTo = gsap.quickTo(btn, 'y', { duration: 0.35, ease: 'power3.out' });
+    btn.addEventListener('pointermove', (e) => {
+      const r = btn.getBoundingClientRect();
+      xTo((e.clientX - r.left - r.width / 2) * 0.18);
+      yTo((e.clientY - r.top - r.height / 2) * 0.28);
+    });
+    btn.addEventListener('pointerleave', () => { xTo(0); yTo(0); });
+  });
+}
+
+function heroParallax() {
+  const img = document.querySelector('[data-hero-parallax]');
+  if (!img || img.dataset.tsParallax) return;
+  img.dataset.tsParallax = '1';
+  gsap.fromTo(img, { yPercent: -6, scale: 1.12 }, {
+    yPercent: 6, scale: 1.12, ease: 'none',
+    scrollTrigger: { trigger: img.closest('section') || img, start: 'top top', end: 'bottom top', scrub: true },
+  });
+}
+
+let cursorGlow = null;
+function cursorGlowInit() {
+  if (!finePointer() || cursorGlow) return;
+  cursorGlow = document.createElement('div');
+  cursorGlow.id = 'ts-cursor-glow';
+  document.body.appendChild(cursorGlow);
+  const xTo = gsap.quickTo(cursorGlow, 'left', { duration: 0.5, ease: 'power3.out' });
+  const yTo = gsap.quickTo(cursorGlow, 'top', { duration: 0.5, ease: 'power3.out' });
+  window.addEventListener('pointermove', (e) => { xTo(e.clientX); yTo(e.clientY); }, { passive: true });
+}
+
+function pageTransition() {
+  const main = document.querySelector('main');
+  if (!main) return;
+  gsap.fromTo(main, { opacity: 0.35, y: 14 }, { opacity: 1, y: 0, duration: 0.55, ease: 'power3.out', clearProps: 'transform,opacity' });
+}
+
 const api = {
   // Called on first load and after every view change.
   refresh(view) {
@@ -167,7 +234,12 @@ const api = {
       return;
     }
     pruneStaleTriggers();
+    pageTransition();
+    cursorGlowInit();
     revealHero();
+    heroParallax();
+    cardTilt();
+    magneticButtons();
     revealSections();
     if (view === 'home') {
       revealCards();

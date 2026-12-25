@@ -5,6 +5,7 @@ import {
   Loader2, Sun, Copy, CheckCircle2, MessageCircle
 } from 'lucide-react';
 import { request, formatMoney } from '../services/api';
+import { planKnowledgeFor, suggestionsFor, findPlaceInText } from '../data/placeData';
 
 // AI Trip Planner page.
 // Talks to POST /api/ai/plan and POST /api/ai/chat. If the backend is
@@ -18,7 +19,8 @@ const SUGGESTIONS = [
   'Alleppey', 'Meghalaya', 'Shillong', 'Darjeeling', 'Rishikesh', 'Udaipur',
   'Jaisalmer', 'Hampi', 'Coorg', 'Ooty', 'Kanyakumari', 'Rann of Kutch',
   'Amritsar', 'Agra', 'Mumbai', 'Hyderabad', 'Bengaluru', 'Kolkata', 'Puri',
-  'Andaman', 'Srinagar', 'Kashmir', 'Shimla', 'Jodhpur', 'Pondicherry'
+  'Andaman', 'Srinagar', 'Kashmir', 'Shimla', 'Jodhpur', 'Pondicherry',
+  'Kasol', 'Spiti', 'Gangtok', 'Netarhat', 'Ranchi', 'Patna', 'Bhagalpur'
 ];
 
 const INTERESTS = [
@@ -26,85 +28,120 @@ const INTERESTS = [
   'Photography', 'Spiritual', 'Shopping', 'Nightlife', 'Family', 'Romantic'
 ];
 
-// Compact client-side knowledge for the offline fallback (server has the
-// full 28-destination map; this keeps the page useful with no backend).
-const LOCAL_KNOWLEDGE = {
-  manali: { name: 'Manali', perDay: 2200, bestSeason: 'October to June', stay: 'Near Mall Road / Old Manali', food: ['Siddu with ghee', 'Trout fish', 'Thukpa and momos'], places: ['Hadimba Devi Temple', 'Solang Valley', 'Old Manali cafes and Manu Temple', 'Jogini Waterfall, Vashisht', 'Mall Road and Tibetan Monastery', 'Atal Tunnel drive to Sissu'], packing: ['Warm jacket and thermals', 'Trekking shoes', 'Sunscreen and sunglasses'] },
-  goa: { name: 'Goa', perDay: 2500, bestSeason: 'November to February', stay: 'North Goa for nightlife, South Goa for quiet beaches', food: ['Fish thali with sol kadhi', 'Prawn balchao', 'Bebinca'], places: ['Baga and Calangute beaches', 'Fort Aguada', 'Anjuna and Vagator', 'Basilica of Bom Jesus, Old Goa', 'Fontainhas Latin Quarter, Panaji', 'Palolem Beach'], packing: ['Beachwear', 'Sunscreen SPF 50', 'Waterproof phone pouch'] },
-  jaipur: { name: 'Jaipur', perDay: 2000, bestSeason: 'October to March', stay: 'Old city / Bani Park area', food: ['Pyaaz kachori', 'Laal maas', 'Lassi on MI Road'], places: ['Amber Fort', 'Hawa Mahal and City Palace', 'Jantar Mantar', 'Nahargarh Fort sunset', 'Jal Mahal', 'Johari Bazaar shopping'], packing: ['Cottons and a hat', 'Walking shoes', 'Light jacket for evenings'] },
-  varanasi: { name: 'Varanasi', perDay: 1500, bestSeason: 'October to March', stay: 'Near Assi Ghat or Godowlia', food: ['Kachori sabzi', 'Banarasi paan', 'Lassi'], places: ['Sunrise boat ride on the Ganga', 'Kashi Vishwanath Temple', 'Dashashwamedh Ghat Aarti', 'Assi Ghat morning', 'Sarnath day trip', 'Old city galis'], packing: ['Modest clothes for temples', 'Slip-on footwear', 'Light shawl for the boat ride'] },
-  ladakh: { name: 'Ladakh', perDay: 3500, bestSeason: 'May to September', stay: 'Leh first, then Nubra/Pangong camps', food: ['Thukpa and skyu', 'Butter tea', 'Apricot products'], places: ['Leh Palace and Shanti Stupa', 'Thiksey Monastery', 'Khardung La to Nubra Valley', 'Hunder sand dunes', 'Pangong Tso lake', 'Magnetic Hill and Sangam'], packing: ['Heavy warm layers and gloves', 'Sunscreen and lip balm', 'Personal medicines'] },
-  kerala: { name: 'Kerala (Munnar & Alleppey)', perDay: 2600, bestSeason: 'September to March', stay: 'Munnar homestay + Alleppey houseboat', food: ['Kerala sadya', 'Karimeen pollichathu', 'Appam with stew'], places: ['Munnar tea gardens', 'Eravikulam National Park', 'Mattupetty Dam', 'Alleppey houseboat cruise', 'Fort Kochi Chinese fishing nets', 'Kathakali performance'], packing: ['Light cottons + warm layer for Munnar', 'Umbrella', 'Mosquito repellent'] },
-  meghalaya: { name: 'Meghalaya', perDay: 2400, bestSeason: 'October to April', stay: 'Shillong base + a night in Cherrapunji', food: ['Jadoh', 'Dohneiiong', 'Local pineapples'], places: ['Umiam Lake', 'Shillong: Ward\u2019s Lake, Don Bosco Museum', 'Elephant Falls', 'Nohkalikai Falls, Cherrapunji', 'Mawsmai Cave', 'Dawki river boating', 'Mawlynnong village'], packing: ['Rain jacket', 'Grip trekking shoes', 'Warm layer'] },
-  kanyakumari: { name: 'Kanyakumari', perDay: 1600, bestSeason: 'October to March', stay: 'Near the beach/temple area', food: ['South Indian meals', 'Fresh seafood', 'Filter coffee'], places: ['Sunrise where three seas meet', 'Vivekananda Rock Memorial (ferry)', 'Kumari Amman Temple', 'Sunset point', 'Gandhi Memorial', 'Padmanabhapuram Palace'], packing: ['Light cottons and hat', 'Sunscreen', 'Slip-on footwear'] },
-  kolkata: { name: 'Kolkata', perDay: 1900, bestSeason: 'October to February', stay: 'Park Street / Esplanade', food: ['Kathi roll', 'Mishti doi and rosogolla', 'Kosha mangsho'], places: ['Victoria Memorial and Maidan', 'Howrah Bridge and flower market', 'Dakshineswar and Belur Math', 'Kumartuli potters\u2019 quarter', 'College Street and Coffee House', 'Park Street food walk'], packing: ['Light cottons', 'Umbrella in monsoon', 'Walking shoes'] },
-  agra: { name: 'Agra', perDay: 1900, bestSeason: 'October to March', stay: 'Taj East Gate / Fatehabad Road', food: ['Bedai and jalebi', 'Petha', 'Mughlai kebabs'], places: ['Taj Mahal at sunrise', 'Agra Fort', 'Mehtab Bagh sunset', 'Baby Taj (Itimad-ud-Daulah)', 'Fatehpur Sikri day trip', 'Sadar Bazaar'], packing: ['Comfortable shoes', 'Hat and sunscreen', 'Small bag only for Taj security'] },
-  rishikesh: { name: 'Rishikesh', perDay: 1700, bestSeason: 'September to June', stay: 'Tapovan for cafes and yoga', food: ['Chotiwala thali', 'Tapovan bakery cafes', 'Aloo puri breakfast'], places: ['Lakshman Jhula and Ram Jhula', 'Triveni Ghat Aarti', 'Rafting from Shivpuri', 'Beatles Ashram', 'Neer Garh Waterfall', 'Haridwar Har Ki Pauri day trip'], packing: ['Quick-dry clothes for rafting', 'Modest clothes for ashrams', 'Sandals with grip'] },
-  udaipur: { name: 'Udaipur', perDay: 2200, bestSeason: 'September to March', stay: 'Lake-facing haveli near Lal Ghat', food: ['Dal baati churma', 'Rooftop dinner by Lake Pichola', 'Kachori breakfast'], places: ['City Palace', 'Lake Pichola boat to Jag Mandir', 'Jagdish Temple', 'Saheliyon ki Bari', 'Fateh Sagar Lake', 'Sajjangarh sunset'], packing: ['Cottons and sunglasses', 'Walking shoes', 'Light jacket'] },
-  shimla: { name: 'Shimla', perDay: 2100, bestSeason: 'March to June, September to December', stay: 'Near Mall Road / The Ridge', food: ['Himachali thali', 'Mall Road bakeries', 'Tibetan momos'], places: ['The Ridge and Christ Church', 'Mall Road and Lakkar Bazaar', 'Jakhoo Temple', 'Kufri day trip', 'Toy train ride', 'Tara Devi Temple'], packing: ['Warm jacket', 'Walking shoes for steep lanes', 'Umbrella'] },
-  andaman: { name: 'Andaman', perDay: 3800, bestSeason: 'October to May', stay: 'Port Blair 1N, Havelock 2-3N, Neil 1N', food: ['Seafood grills', 'Coconut curries', 'Island cafe breakfasts'], places: ['Cellular Jail, Port Blair', 'Radhanagar Beach, Havelock', 'Scuba at Elephant Beach', 'Neil Island Natural Bridge', 'Ross Island', 'Chidiya Tapu sunset'], packing: ['Reef-safe sunscreen', 'Waterproof bag', 'Motion-sickness tablets'] }
-};
-
+// Offline planner + chat use placeData.js: hand-curated real places/food for
+// 38 destinations, catalogue-derived knowledge for the other 123, and an
+// honest "limited data" plan (never a fixed ₹20,000) for unknown places.
 function localPlan({ destination, days, budget, travelers, interests, startCity }) {
-  const key = Object.keys(LOCAL_KNOWLEDGE).find(
-    (k) => destination.toLowerCase().includes(k) || k.includes(destination.toLowerCase())
-  );
-  const known = key ? LOCAL_KNOWLEDGE[key] : null;
-  const name = known ? known.name : destination;
-  const estimatedBudget = budget > 0 ? budget : (known ? known.perDay : 2000) * days * travelers;
+  let known = planKnowledgeFor(destination);
+  let closeMatchNote = '';
+  let suggestions = [];
+  if (!known) {
+    suggestions = suggestionsFor(destination);
+    const top = suggestions[0];
+    if (top && top.score >= 0.72) {
+      known = planKnowledgeFor(top.name);
+      closeMatchNote = `We don’t cover “${destination}” yet, so this plan is for ${known.name} (${top.state}), the closest match we cover. `;
+    }
+  }
+  const name = known ? known.name : destination.trim();
+  const perDay = known ? known.perDay : 2000;
+  const budgetEstimate = perDay * days * travelers;
+  const estimatedBudget = budget > 0 ? budget : budgetEstimate;
+  let budgetNote = '';
+  if (budget > 0) {
+    const ratio = budget / budgetEstimate;
+    budgetNote = ratio < 0.8
+      ? `Your budget ${formatMoney(budget)} is tight for ${days} day${days > 1 ? 's' : ''} in ${name} — our estimate is about ${formatMoney(budgetEstimate)} (${formatMoney(perDay)}/person/day). The split below is scaled to your budget: pick hostels/homestays, eat local and skip paid activities.`
+      : ratio <= 1.25
+        ? `Your budget ${formatMoney(budget)} is comfortable for ${name} — close to our estimate of about ${formatMoney(budgetEstimate)} (${formatMoney(perDay)}/person/day). The split below is scaled to your budget.`
+        : `Your budget ${formatMoney(budget)} is generous for ${name} — our mid-range estimate is about ${formatMoney(budgetEstimate)} (${formatMoney(perDay)}/person/day), so you can upgrade stays and activities. The split below is scaled to your budget.`;
+  }
   const places = known ? known.places : [
-    `Main landmark / old town of ${name}`, `Most famous heritage site in ${name}`,
-    `Local market and street food in ${name}`, `Best sunrise/sunset viewpoint near ${name}`,
-    `Popular day trip from ${name}`, `Museum / cultural centre of ${name}`
+    `Main landmark / old town of ${name} (generic suggestion — limited data)`,
+    `Most famous heritage or religious site in ${name} (ask locally)`,
+    `Local market and street food in ${name}`,
+    `Best sunrise/sunset viewpoint near ${name} (ask locally)`,
+    `Popular day trip from ${name} (ask locally)`,
+    `Museum / cultural centre of ${name}, if any`
   ];
+  // No repeats until every known place (then the extra ideas) is used up.
+  const pool = [...places,
+    `Local market and street-food evening in ${name}`,
+    `Sunrise or sunset viewpoint near ${name}`,
+    `Slow morning in ${name}: café, local shops and people-watching`,
+    `Day trip to a nearby town or nature spot from ${name}`,
+    `Souvenir shopping and local craft hunt in ${name}`
+  ].filter((v, i, a) => a.indexOf(v) === i);
   let cursor = 0;
+  const nextPlace = () => {
+    const item = pool[cursor % pool.length];
+    const revisited = cursor >= pool.length;
+    cursor += 1;
+    return revisited ? `Revisit at a slower pace: ${item}` : item;
+  };
   const itinerary = Array.from({ length: days }, (_, i) => {
     const day = i + 1;
-    const count = day === 1 || day === days ? 2 : 3;
-    const dayPlaces = Array.from({ length: count }, () => places[cursor++ % places.length]);
+    const count = days === 1 ? 3 : day === 1 || day === days ? 2 : 3;
+    const dayPlaces = Array.from({ length: count }, nextPlace);
+    const interest = interests.length ? interests[i % interests.length] : null;
     const activities = [
       ...(day === 1 ? [`Arrive in ${name}${startCity ? ` from ${startCity}` : ''}, check in and freshen up`] : []),
       ...dayPlaces,
-      ...(interests.length ? [`${interests[i % interests.length]} pick: ask locals for the best-rated spot and go in the evening`] : []),
-      ...(day === days && days > 1 ? [`Souvenir shopping, pack up and depart from ${name}`] : [])
+      ...(interest === 'Food' && known ? [`Food pick: try ${known.food[i % known.food.length]}`]
+        : interest ? [`${interest} pick in ${name}: ask locals for the best-rated spot and go in the evening`] : []),
+      ...(day === days && days > 1 ? [`Pack up and depart from ${name}`] : [])
     ];
     return {
       day,
-      title: day === 1 ? `Arrival in ${name}` : day === days && days > 1 ? `Last day in ${name}` : `Explore ${dayPlaces[0]}`,
+      title: day === 1 ? `Arrival in ${name}` : day === days && days > 1 ? `Last day in ${name}` : `Explore ${dayPlaces[0].replace(/^Revisit at a slower pace: /, '')}`,
       activities,
-      stay: known ? known.stay : `Stay centrally in ${name}`,
+      stay: known ? known.stayArea : `Stay centrally in ${name} (limited data — verify stays before booking)`,
       food: known ? `Try: ${known.food[i % known.food.length]}` : 'Try the regional speciality at a well-rated local place',
-      tips: 'Start early to beat crowds and heat; keep the afternoon flexible.'
+      tips: known
+        ? `Best season for ${name}: ${known.bestSeason}. Start early to beat crowds.`
+        : 'Limited data for this place — confirm timings, prices and transport locally.'
     };
   });
+  const tight = budget > 0 && budget / budgetEstimate < 0.8;
+  const percentages = tight
+    ? { stay: 32, food: 28, transport: 24, activities: 16 }
+    : { stay: 35, food: 25, transport: 20, activities: 20 };
+  const amounts = Object.fromEntries(
+    Object.entries(percentages).map(([k, v]) => [k, Math.round((estimatedBudget * v) / 100)])
+  );
+  const unknownNote = !known
+    ? `Limited data: we don’t cover “${name}” yet, so places above are generic and clearly labelled, and the estimate uses a rough ${formatMoney(perDay)}/person/day. Closest places we cover well: ${suggestions.map((x) => x.name).join(', ')} — try one of those for a real place-by-place plan. `
+    : '';
   return {
     mode: 'offline', provider: 'offline', destination: name, days, travelers,
-    estimatedBudget, perPerson: Math.round(estimatedBudget / travelers),
-    budgetBreakdown: {
-      percentages: { stay: 35, food: 25, transport: 20, activities: 20 },
-      amounts: {
-        stay: Math.round(estimatedBudget * 0.35), food: Math.round(estimatedBudget * 0.25),
-        transport: Math.round(estimatedBudget * 0.2), activities: Math.round(estimatedBudget * 0.2)
-      }
-    },
+    estimatedBudget, budgetEstimate, budgetNote, perDay,
+    perPerson: Math.round(estimatedBudget / travelers),
+    budgetBreakdown: { percentages, amounts },
     itinerary,
     packingTips: [...(known ? known.packing : []), 'Government ID and booking copies', 'Power bank', 'Basic medicines', 'Reusable water bottle'],
-    bestSeason: known ? known.bestSeason : 'October to March for most of India',
-    note: 'Smart offline planner (backend unreachable or AI key not connected).'
+    bestSeason: known ? known.bestSeason : 'October to March for most of India (limited data for this place)',
+    note: `${closeMatchNote}${unknownNote}${budgetNote ? `${budgetNote} ` : ''}Smart offline planner with real place data (backend unreachable, AI key not connected, or server plan was generic).`
   };
 }
 
 function localChatReply(message) {
   const q = message.toLowerCase();
-  const key = Object.keys(LOCAL_KNOWLEDGE).find((k) => q.includes(k));
-  const known = key ? LOCAL_KNOWLEDGE[key] : null;
+  const known = findPlaceInText(message);
   if (/buddy|partner|companion/.test(q)) return 'Open the Travel Buddy section on TripShare, set your destination and dates, and match with travellers heading the same way. Chat in the app first and meet in a public place.';
   if (/pay|payment|refund|upi/.test(q)) return 'Only pay for confirmed bookings through the TripShare checkout — never transfer money directly to another user. Check My Trips > your booking for its cancellation policy.';
-  if (/pack|carry|wear/.test(q)) return known ? `For ${known.name}: ${known.packing.join('; ')}. Plus ID, power bank, medicines and a water bottle.` : 'Pack ID, power bank, medicines, walking shoes and a daypack. Tell me the destination for specific tips.';
-  if (/best time|when|season|weather/.test(q)) return known ? `Best time for ${known.name}: ${known.bestSeason}.` : 'October to March suits most of India; hills April-June, beaches November-February. Which destination?';
-  if (/budget|cost|price|how much/.test(q)) return known ? `${known.name} costs about ${formatMoney(known.perDay)} per person per day mid-range. Use the planner form for a full estimate.` : 'Mid-range India trips run about ₹2,000-3,000 per person per day. Tell me destination + days for a sharper number.';
-  if (known) return `${known.name}: best season ${known.bestSeason}, about ${formatMoney(known.perDay)}/person/day. Top spots: ${known.places.slice(0, 4).join('; ')}. Generate the full plan in the form!`;
-  return 'Ask me about itineraries, budgets, best seasons, places, food, packing, buddies or payments — e.g. "best time for Goa" or "Manali budget".';
+  if (/pack|carry|wear/.test(q)) return known ? `For ${known.name}: ${known.packing.join('; ')}. Plus ID, power bank, medicines and a water bottle.` : 'Pack ID, power bank, medicines, walking shoes and a daypack. Tell me the destination (e.g. Shimla, Goa, Bhagalpur) for specific tips.';
+  if (/best time|when|season|weather/.test(q)) return known ? `Best time for ${known.name}: ${known.bestSeason}.` : 'October to March suits most of India; hills April–June, beaches November–February. Which destination?';
+  if (/budget|cost|price|how much/.test(q)) return known ? `${known.name} costs about ${formatMoney(known.perDay)} per person per day mid-range, so 3 days for 2 people is roughly ${formatMoney(known.perDay * 3 * 2)}. Use the planner form with your days, travelers and budget for a full split.` : 'Mid-range India trips run about ₹1,400–3,500 per person per day depending on the place. Tell me the destination + days for a sharper number.';
+  if (/food|eat|dish|restaurant/.test(q) && known) return `In ${known.name}, try: ${known.food.join('; ')}.`;
+  if (/stay|hotel|hostel|where to stay/.test(q) && known) return `Stay in ${known.name}: ${known.stayArea}. Check the Stays section for hotels, hostels and homestays there.`;
+  if (known) return `${known.name} (${known.state}): best season ${known.bestSeason}, about ${formatMoney(known.perDay)}/person/day. Famous places: ${known.places.slice(0, 5).join('; ')}. Food to try: ${known.food.join('; ')}. Generate the full day-wise plan in the form!`;
+  const guess = message.replace(/[^a-z ]/gi, ' ').trim().split(/\s+/)
+    .filter((w) => w.length >= 4)
+    .map((w) => suggestionsFor(w)[0])
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score)[0];
+  if (guess && guess.score >= 0.72) return `I don’t have detailed data for that place yet — did you mean ${guess.name}, ${guess.state}? Ask me about ${guess.name}, or generate a plan for it in the form.`;
+  return 'Ask me about a place we cover — Shimla, Goa, Varanasi, Manali, Jaipur, Netarhat, Bhagalpur and 100+ more — e.g. "best time for Goa", "Shimla budget" or "famous places in Bhagalpur".';
 }
 
 const inputClass = 'w-full rounded-2xl border border-[#e8ecf2] bg-white px-4 py-3 text-sm text-[#14181F] placeholder-[#7a8494] outline-none transition focus:border-[#FF3355] focus:ring-4 focus:ring-[#FF3355]/10';
@@ -159,9 +196,17 @@ export default function AITripPlanner() {
     try {
       const res = await request('/ai/plan', { method: 'POST', body: payload });
       if (!res || !Array.isArray(res.itinerary)) throw new Error('Bad plan response');
-      setPlan(res);
-      setMode(res.mode || 'offline');
-      setProvider(res.provider || null);
+      if (res.mode === 'gpt') {
+        // Real AI plan from the server — keep it.
+        setPlan(res);
+        setMode('gpt');
+        setProvider(res.provider || null);
+      } else {
+        // Server offline/generic plan: our local place data is better.
+        setPlan(localPlan({ ...payload, budget: payload.budget || 0 }));
+        setMode('offline');
+        setProvider('offline');
+      }
     } catch (err) {
       // Backend unreachable — generate locally so the section always works.
       const fallback = localPlan({ ...payload, budget: payload.budget || 0 });
@@ -182,9 +227,16 @@ export default function AITripPlanner() {
     try {
       const res = await request('/ai/chat', { method: 'POST', body: { message: text } });
       if (!res || !res.reply) throw new Error('Bad chat response');
-      setMessages((prev) => [...prev, { from: 'ai', text: res.reply }]);
-      setMode(res.mode || 'offline');
-      setProvider(res.provider || null);
+      if (res.mode === 'gpt') {
+        setMessages((prev) => [...prev, { from: 'ai', text: res.reply }]);
+        setMode('gpt');
+        setProvider(res.provider || null);
+      } else {
+        // Offline/generic server reply: answer from local place data.
+        setMessages((prev) => [...prev, { from: 'ai', text: localChatReply(text) }]);
+        setMode('offline');
+        setProvider('offline');
+      }
     } catch (err) {
       setMessages((prev) => [...prev, { from: 'ai', text: localChatReply(text) }]);
       setMode('offline');
@@ -352,12 +404,14 @@ export default function AITripPlanner() {
                   <div className="mt-6 grid gap-6 md:grid-cols-2">
                     <div className="rounded-2xl bg-[#f7f8fa] p-5">
                       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#5b6575]">
-                        <Wallet className="h-4 w-4 text-[#FF3355]" /> Estimated budget
+                        <Wallet className="h-4 w-4 text-[#FF3355]" /> {plan.budgetEstimate && plan.estimatedBudget !== plan.budgetEstimate ? 'Your budget' : 'Estimated budget'}
                       </p>
                       <p className="mt-2 font-display text-3xl font-extrabold">{formatMoney(plan.estimatedBudget)}</p>
                       <p className="mt-1 text-sm text-[#5b6575]">
                         {formatMoney(plan.perPerson)} per person · {plan.travelers} traveler{plan.travelers > 1 ? 's' : ''}
+                        {plan.perDay ? ` · about ${formatMoney(plan.perDay)}/person/day` : ''}
                       </p>
+                      {plan.budgetNote && <p className="mt-2 text-xs leading-relaxed text-[#5b6575]">{plan.budgetNote}</p>}
                       <button type="button" onClick={copyPlan}
                         className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#e8ecf2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#14181F] transition hover:border-[#FF3355]/50 hover:text-[#e0244d]">
                         {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}

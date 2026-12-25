@@ -11,7 +11,16 @@ import {
   Eye,
   CheckCheck
 } from 'lucide-react';
-import { imageUrl, initials, formatMoney } from '../services/api';
+import { initials, formatMoney } from '../services/api';
+
+// Deterministic gradient per person (initials avatar — no stock photos).
+const avatarGradient = (name = '') => {
+  let h = 5381;
+  for (const c of String(name)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+  const hue = h % 360;
+  return `linear-gradient(135deg, hsl(${hue} 75% 55%), hsl(${(hue + 45) % 360} 80% 45%))`;
+};
+const BUDGET_LABEL = { Budget: 'Backpacker', Moderate: 'Mid-Range', Comfort: 'Comfort' };
 
 export default function BuddyCard({
   match,
@@ -74,7 +83,7 @@ export default function BuddyCard({
               width: '56px',
               height: '56px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #ff5c7a 0%, #FF3355 100%)',
+              background: avatarGradient(user.fullName),
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -86,19 +95,16 @@ export default function BuddyCard({
               flexShrink: 0,
               boxShadow: '0 4px 14px rgba(0,0,0,0.3)'
             }}
+            aria-label={user.fullName}
           >
-            {user.profileImage ? (
-              <img loading="lazy" decoding="async" src={imageUrl(user.profileImage)} alt={user.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              initials(user.fullName)
-            )}
+            {initials(user.fullName)}
           </div>
 
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <h3
                 onClick={handleProfileView}
-                style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', cursor: 'pointer' }}
+                style={{ fontSize: '1.1rem', fontWeight: 700, color: '#14181F', cursor: 'pointer' }}
                 className="hover-saffron"
               >
                 {user.fullName}
@@ -203,11 +209,19 @@ export default function BuddyCard({
         </div>
       )}
 
+      {/* Budget tier + languages (matching factors, shown honestly) */}
+      {(user.budgetLevel || (user.languages && user.languages.length > 0)) && (
+        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: '0.35rem 0.9rem' }}>
+          {user.budgetLevel && <span>Budget: <strong style={{ color: 'var(--text-secondary)' }}>{BUDGET_LABEL[user.budgetLevel] || user.budgetLevel}</strong></span>}
+          {user.languages && user.languages.length > 0 && <span>Speaks {user.languages.join(', ')}</span>}
+        </div>
+      )}
+
       {/* Active upcoming trips if any */}
       {upcomingTrips && upcomingTrips.length > 0 && (
         <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.6rem' }}>
           <Luggage size={14} color="var(--azure)" />
-          <span>Heading to <strong>{upcomingTrips[0].destination}</strong></span>
+          <span>Heading to <strong>{upcomingTrips.map((t) => t.destination).filter(Boolean).slice(0, 2).join(' · ')}</strong></span>
         </div>
       )}
 

@@ -443,3 +443,17 @@ main button:active { transform: scale(0.98); }
 
 /* Count-up digits must not jitter in width while animating */
 [data-count] { font-variant-numeric: tabular-nums; }
+
+/* --- Premium interactivity (2026-12-25): marquee, skeleton, shine, cursor --- */
+.ts-marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.ts-marquee-track { display: flex; gap: 2.5rem; width: max-content; animation: ts-marquee 28s linear infinite; }
+.ts-marquee:hover .ts-marquee-track { animation-play-state: paused; }
+@keyframes ts-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ts-skeleton { position: relative; overflow: hidden; background: #eef1f6; }
+.ts-skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.75) 50%, transparent 80%); animation: ts-shimmer 1.4s infinite; }
+@keyframes ts-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.ts-card { will-change: transform; }
+.ts-card img { transition: transform .8s cubic-bezier(.16,1,.3,1); }
+@media (hover:hover) and (pointer:fine) { .ts-card:hover img { transform: scale(1.07); } }
+#ts-cursor-glow { position: fixed; width: 340px; height: 340px; border-radius: 50%; pointer-events: none; z-index: 1; background: radial-gradient(circle, rgba(255,51,85,.10), transparent 65%); transform: translate(-50%,-50%); mix-blend-mode: multiply; }
+@media (prefers-reduced-motion: reduce) { .ts-marquee-track, .ts-skeleton::after { animation: none; } #ts-cursor-glow { display:none; } }

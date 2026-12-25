@@ -16,9 +16,12 @@ const EXTRA_ARCS = [
   ['bangalore', 'chennai'], ['chandigarh', 'manali'], ['indore', 'mumbai'],
 ];
 
-/* Cities that get a permanent floating label */
+/* Cities that get a permanent floating label (max 6, spread around India
+   so pills never collide: west-coast pair pushed left, south pair split
+   left/right, Kolkata pushed east). */
 const LABELLED = ['delhi', 'mumbai', 'kolkata', 'bangalore', 'chennai', 'goa'];
-const LABEL_OFFSET = { delhi: [0, -6], mumbai: [-16, 2], kolkata: [18, -2], bangalore: [-22, 10], chennai: [24, 4], goa: [-18, -4] };
+const LABEL_NAME = { bangalore: 'Bengaluru' };
+const LABEL_OFFSET = { delhi: [2, -16], mumbai: [-34, -8], kolkata: [34, -10], bangalore: [-36, 16], chennai: [36, 12], goa: [-30, 14] };
 
 const PINK = '#FF3355';
 const DEG = Math.PI / 180;
@@ -235,8 +238,8 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
           if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = W / 1024; ctx.stroke(); }
         }
       };
-      LAND_POLYS.forEach((p) => drawPoly(p, 'rgba(125,180,232,0.50)'));
-      drawPoly(INDIA_POLY, 'rgba(255,140,165,0.60)', 'rgba(255,51,85,0.70)');
+      LAND_POLYS.forEach((p) => drawPoly(p, 'rgba(125,180,232,0.34)'));
+      drawPoly(INDIA_POLY, 'rgba(255,120,150,0.72)', 'rgba(255,51,85,0.90)');
       ctx.strokeStyle = 'rgba(90,150,210,0.16)';
       ctx.lineWidth = 1;
       for (let lng = -180; lng < 180; lng += 20) {
@@ -359,7 +362,7 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
           map: ringTex, transparent: true, depthWrite: false,
         })));
         sprite.position.copy(pos);
-        sprite.scale.setScalar(0.40);
+        sprite.scale.setScalar(0.34);
         markerGroup.add(sprite);
         markerSprites.set(dest.id, sprite);
         const hit = new THREE.Mesh(hitGeo, hitMat);
@@ -387,7 +390,7 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
         const mid = p1.clone().add(p2).multiplyScalar(0.5)
           .normalize().multiplyScalar(R + dist * 0.34);
         const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
-        const tubeGeo = track(new THREE.TubeGeometry(curve, isMobile ? 36 : 56, main ? 0.030 : 0.018, 6, false));
+        const tubeGeo = track(new THREE.TubeGeometry(curve, isMobile ? 36 : 56, main ? 0.020 : 0.012, 6, false));
         /* pink -> orange gradient along the tube */
         const posAttr = tubeGeo.attributes.position;
         const cols = new Float32Array(posAttr.count * 3);
@@ -399,14 +402,14 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
         }
         tubeGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
         const tube = new THREE.Mesh(tubeGeo, track(new THREE.MeshBasicMaterial({
-          vertexColors: true, transparent: true, opacity: main ? 0.98 : 0.70,
+          vertexColors: true, transparent: true, opacity: main ? 0.92 : 0.55,
         })));
         arcGroup.add(tube);
 
         const pulse = new THREE.Sprite(track(new THREE.SpriteMaterial({
           map: dotTex, color: 0xff3355, transparent: true, depthWrite: false,
         })));
-        pulse.scale.setScalar(main ? 0.44 : 0.32);
+        pulse.scale.setScalar(main ? 0.34 : 0.25);
         arcGroup.add(pulse);
         pulses.push({ curve, pulse, speed: 0.16 + (idx % 5) * 0.025, offset: (idx * 0.37) % 1 });
       });
@@ -485,8 +488,10 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
         if (!w || !h) return;
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
-        const fitH = (R / Math.tan(camera.fov * DEG / 2)) * 1.04;
-        const fitW = (R / (Math.tan(camera.fov * DEG / 2) * camera.aspect)) * 0.99;
+        /* Zoomed in so India is prominent (globe slightly overfills the
+           frame; the pale ocean edge cropping is intentional). */
+        const fitH = (R / Math.tan(camera.fov * DEG / 2)) * 0.74;
+        const fitW = (R / (Math.tan(camera.fov * DEG / 2) * camera.aspect)) * 0.72;
         camera.position.z = Math.max(fitH, fitW);
         tilt.position.x = camera.aspect < 0.85 ? 0.85 : 1.05;
         tilt.position.y = camera.aspect < 0.85 ? 0.95 : 0.15;
@@ -510,8 +515,8 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
           labelVec.project(camera);
           const x = (labelVec.x * 0.5 + 0.5) * w;
           const y = (-labelVec.y * 0.5 + 0.5) * h;
-          const show = facing > 0.32 && labelVec.z < 1;
-          el.style.opacity = show ? String(Math.min(1, (facing - 0.32) * 3)) : '0';
+          const show = facing > 0.45 && labelVec.z < 1;
+          el.style.opacity = show ? String(Math.min(1, (facing - 0.45) * 3.5)) : '0';
           const [ox, oy] = LABEL_OFFSET[id] || [0, 0];
           el.style.transform = `translate(-50%,-130%) translate(${(x + ox).toFixed(1)}px,${(y + oy).toFixed(1)}px)`;
         }
@@ -526,7 +531,7 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
 
         if (!reducedMotion && !dragging && now - lastInteract > 2600) {
           /* gentle sway around India instead of spinning it away */
-          const swayTarget = HOME.y + Math.sin(t * 0.13) * 0.30;
+          const swayTarget = HOME.y + Math.sin(t * 0.13) * 0.16;
           rotRef.current.y += (swayTarget - rotRef.current.y) * Math.min(1, dt * 0.55);
           rotRef.current.x += (HOME.x - rotRef.current.x) * Math.min(1, dt * 0.4);
         }
@@ -541,9 +546,9 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
             const fade = Math.sin(u * Math.PI);
             p.pulse.material.opacity = 0.15 + fade * 0.55;
           }
-          const pulseScale = 0.40 + Math.sin(t * 3.2) * 0.04;
+          const pulseScale = 0.34 + Math.sin(t * 3.2) * 0.03;
           markerSprites.forEach((sprite, id) => {
-            sprite.scale.setScalar(id === hoveredId ? 0.62 : pulseScale);
+            sprite.scale.setScalar(id === hoveredId ? 0.52 : pulseScale);
           });
         } else {
           pulses.forEach((p) => p.pulse.position.copy(p.curve.getPoint(0.5)));
@@ -621,8 +626,8 @@ export default function ThreeHeroGlobe({ onSelectRoute, onSelectDestination }) {
           const dest = DESTINATIONS.find((d) => d.id === id);
           return (
             <span key={id} ref={(el) => { labelRefs.current[id] = el; }}
-              className={`${(id === 'goa' || id === 'bangalore') ? 'hidden sm:block' : ''} absolute left-0 top-0 z-10 pointer-events-none whitespace-nowrap rounded-full bg-white/85 backdrop-blur px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#26314A] shadow-sm ring-1 ring-[#FF3355]/25 will-change-transform`}>
-              {dest.name}
+              className={`${(id === 'goa' || id === 'bangalore' || id === 'chennai') ? 'hidden sm:block' : ''} absolute left-0 top-0 z-10 pointer-events-none whitespace-nowrap rounded-full bg-white/90 backdrop-blur px-1.5 py-px text-[9px] sm:text-[10px] font-bold tracking-wide text-[#26314A] shadow-sm ring-1 ring-[#FF3355]/30 will-change-transform after:absolute after:left-1/2 after:top-full after:h-2 after:w-px after:bg-[#FF3355]/50`}>
+              {LABEL_NAME[id] || dest.name}
             </span>
           );
         })}

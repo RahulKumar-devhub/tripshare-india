@@ -37,6 +37,18 @@ export const slugify = (s = '') =>
 
 const asArray = (v) => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
 
+// The API/seed stores photos as absolute "/destinations/<slug>.jpg", but the
+// files actually shipped in client/public/destinations are "<slug>.webp"
+// and the site is served from a sub-path (GitHub Pages), so an absolute
+// .jpg path both 404s and escapes the base. Normalise any destinations/
+// photo path to the relative .webp file that exists.
+export function normalizeImagePath(p) {
+  if (!p || typeof p !== 'string') return p;
+  const m = p.match(/(?:^|\/)destinations\/([a-z0-9-]+)\.(?:jpe?g|png|webp)(?:\?.*)?$/i);
+  if (m) return `destinations/${m[1].toLowerCase()}.webp`;
+  return p;
+}
+
 // Budgets/ratings in the catalogue are editorial estimates, not live prices
 // or measured review scores — the UI labels them "Est. budget" / "est." and
 // shows budgets as a range. Catalogue audit (123 entries): budgets
@@ -58,7 +70,9 @@ export function normalizeDestination(d = {}) {
   const name = d.name || d.title || d.city || 'Destination';
   const categories = asArray(d.categories || d.category || d.type);
   const highlights = asArray(d.topAttractions || d.highlights || d.attractions || d.mustVisit || d.tags);
-  const image = d.heroImage || d.image || d.coverImage || d.photo || asArray(d.images)[0] || categoryImage(categories[0], d.slug || slugify(name));
+  const image = normalizeImagePath(
+    d.heroImage || d.image || d.coverImage || d.photo || asArray(d.images)[0]
+  ) || categoryImage(categories[0], d.slug || slugify(name));
   return {
     ...d,
     _id: d._id || d.id || d.slug || slugify(name),
@@ -70,6 +84,7 @@ export function normalizeDestination(d = {}) {
     categories: categories.length ? categories : ['Destination'],
     image,
     heroImage: image,
+    images: asArray(d.images).map(normalizeImagePath),
     description: d.description || d.about || d.summary || `Explore ${name} with verified travel buddies, group trips and handpicked stays.`,
     tagLine: d.tagLine || d.tagline || d.subtitle || '',
     rating: clampRating(d.rating || d.averageRating || 4.7),
@@ -88,21 +103,45 @@ export function normalizeDestination(d = {}) {
 
 export const ALL_DESTINATIONS = (Array.isArray(DESTINATIONS) ? DESTINATIONS : []).map(normalizeDestination);
 
-// Merge API destinations into the static catalogue (API wins on same slug/name).
+// Merge API destinations into the static catalogue. For a slug/name that
+// exists in the catalogue, the catalogue entry WINS for photo, category,
+// rating and description: the API copy carries "/destinations/<slug>.jpg"
+// paths (files on disk are .webp — the old same/wrong-photo bug) and
+// default ratings, which used to override the curated entry. The API only
+// contributes destinations the catalogue does not have, plus extra fields.
+const CATALOGUE_WINS = ['image', 'heroImage', 'category', 'categories', 'rating', 'description', 'name', 'state', 'region'];
 export function mergeDestinations(apiList = []) {
   const byKey = new Map();
   for (const d of ALL_DESTINATIONS) byKey.set(d.slug, d);
   for (const raw of apiList || []) {
     const d = normalizeDestination(raw);
     const existing = byKey.get(d.slug) || [...byKey.values()].find((x) => x.name.toLowerCase() === d.name.toLowerCase());
-    if (existing) byKey.set(existing.slug, { ...existing, ...d, image: d.image !== FALLBACK_IMAGE ? d.image : existing.image, heroImage: d.heroImage !== FALLBACK_IMAGE ? d.heroImage : existing.heroImage });
-    else byKey.set(d.slug, d);
+    if (existing) {
+      const merged = { ...existing, ...d, slug: existing.slug };
+      for (const f of CATALOGUE_WINS) merged[f] = existing[f];
+      byKey.set(existing.slug, merged);
+    } else {
+      byKey.set(d.slug, d);
+    }
   }
   return [...byKey.values()];
 }
 
 export function topDestinations(n = 6) {
   return [...ALL_DESTINATIONS].sort((a, b) => b.rating - a.rating).slice(0, n);
+}
+
+// Curated, geographically diverse "Iconic Destinations" for Home — one
+// each from the hills, coast, heritage, spiritual, lake and tea-country
+// India, each with its own catalogue photo. (Rating-sorting the merged
+// list produced a Himachal cluster with look-alike cards.)
+export const ICONIC_SLUGS = ['manali', 'goa', 'jaipur', 'varanasi', 'udaipur', 'darjeeling'];
+export function iconicDestinations(list = ALL_DESTINATIONS) {
+  const bySlug = new Map((list || []).map((d) => [d.slug, d]));
+  const catalogue = new Map(ALL_DESTINATIONS.map((d) => [d.slug, d]));
+  return ICONIC_SLUGS
+    .map((slug) => bySlug.get(slug) || catalogue.get(slug))
+    .filter(Boolean);
 }
 
 export function findDestination(slugOrName = '') {

@@ -30,6 +30,6 @@ test('auth modal closes on Escape and backdrop click', () => {
 });
 test('navbar shrinks logo/buttons on mobile', () => {
   const nav = fs.readFileSync(path.join(root,'src/components/Navbar.jsx'),'utf8');
-  assert.match(nav, /text-\[15px\] sm:text-lg/);
-  assert.match(nav, /w-8 h-8 sm:w-10 sm:h-10/);
+  assert.match(nav, /text-\[16px\] sm:text-\[19px\]/);
+  assert.match(nav, /w-9 h-9 sm:w-11 sm:h-11/);
 });

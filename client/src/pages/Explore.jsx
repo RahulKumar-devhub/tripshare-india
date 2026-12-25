@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Search, Filter, SlidersHorizontal, MapPin, Calendar, Users, 
   IndianRupee, Sparkles, RefreshCw, X, ArrowUpDown, ShieldCheck,
   Compass, PlusCircle, LayoutGrid, List, Star, Clock, Check, 
   ArrowRight, Heart
 } from 'lucide-react';
-import { tripsAPI, experiencesAPI, savedAPI, formatMoney, formatDate } from '../services/api';
+import { tripsAPI, savedAPI, formatMoney, formatDate } from '../services/api';
 import TripCard from '../components/TripCard';
 import DestinationSearchInput from '../components/DestinationSearchInput';
-import { FALLBACK_EXPERIENCES, FALLBACK_TRIPS } from '../data/fallbackData';
+import { FALLBACK_TRIPS } from '../data/fallbackData';
+import { exploreForPlace, popularExploreItems } from '../data/placeData';
 import { searchAllDestinations, formatRating } from '../data/destinationUtils';
 import { useAuth } from '../context/AuthContext';
 
@@ -38,9 +39,8 @@ export default function Explore({
   const [activeMode, setActiveMode] = useState(initialFilters.mode === 'trips' ? 'trips' : 'experiences');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
 
-  const [experiences, setExperiences] = useState([]);
   const [trips, setTrips] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
 
   // Filters
@@ -52,11 +52,33 @@ export default function Explore({
   const [savedIds, setSavedIds] = useState(new Set());
 
   useEffect(() => {
-    fetchData();
-    if (isAuthenticated) {
-      loadSaved();
-    }
-  }, [activeMode, search, category, maxPrice, difficulty, sortBy]);
+    if (isAuthenticated) loadSaved();
+  }, [isAuthenticated]);
+
+  // Experiences are place-specific local data (placeData.js) so they update
+  // instantly as you type; only Community Trips come from the API.
+  useEffect(() => {
+    if (activeMode === 'trips') fetchTrips();
+  }, [activeMode, search, category, maxPrice, sortBy]);
+
+  // Ignore 1-2 typed characters so partial words don't flash "unknown place".
+  const effectiveSearch = search.trim().length >= 3 ? search.trim() : '';
+  const placeResult = useMemo(
+    () => (effectiveSearch ? exploreForPlace(effectiveSearch) : null),
+    [effectiveSearch]
+  );
+  const experiences = useMemo(() => {
+    const base = placeResult ? placeResult.items : popularExploreItems();
+    const filtered = base.filter((x) =>
+      (category === 'All' || x.category === category) &&
+      x.price <= maxPrice &&
+      (difficulty === 'all' || x.difficulty === difficulty));
+    const sorted = [...filtered];
+    if (sortBy === 'price_asc') sorted.sort((a, b) => a.price - b.price);
+    else if (sortBy === 'price_desc') sorted.sort((a, b) => b.price - a.price);
+    else if (sortBy === 'rating_desc') sorted.sort((a, b) => b.rating - a.rating);
+    return sorted;
+  }, [placeResult, category, maxPrice, difficulty, sortBy]);
 
   const fallbackFiltered = (list) => {
     const q = search.trim().toLowerCase();
@@ -69,36 +91,23 @@ export default function Explore({
     });
   };
 
-  const fetchData = async () => {
+  const fetchTrips = async () => {
     setLoading(true);
     setLoadError('');
     try {
-      if (activeMode === 'experiences') {
-        const params = {
-          search: search.trim(),
-          category: category !== 'All' ? category : undefined,
-          difficulty: difficulty !== 'all' ? difficulty : undefined,
-          maxPrice,
-          sort: sortBy
-        };
-        const res = await experiencesAPI.getAll(params);
-        setExperiences(res?.events?.length ? res.events : fallbackFiltered(FALLBACK_EXPERIENCES));
-      } else {
-        const params = {
-          search: search.trim(),
-          category: category !== 'All' ? category : undefined,
-          maxBudget: maxPrice,
-          sort: sortBy
-        };
-        const res = await tripsAPI.getAll(params);
-        setTrips(res?.trips?.length ? res.trips : fallbackFiltered(FALLBACK_TRIPS));
-      }
+      const params = {
+        search: search.trim(),
+        category: category !== 'All' ? category : undefined,
+        maxBudget: maxPrice,
+        sort: sortBy
+      };
+      const res = await tripsAPI.getAll(params);
+      setTrips(res?.trips?.length ? res.trips : fallbackFiltered(FALLBACK_TRIPS));
     } catch (err) {
-      console.error('Failed to load explore data:', err);
-      // Backend unreachable: show sample content instead of a blank page.
-      if (activeMode === 'experiences') setExperiences(fallbackFiltered(FALLBACK_EXPERIENCES));
-      else setTrips(fallbackFiltered(FALLBACK_TRIPS));
-      setLoadError('Live listings could not be loaded right now — showing sample trips and experiences so you can still explore.');
+      console.error('Failed to load trips:', err);
+      // Backend unreachable: show sample trips instead of a blank page.
+      setTrips(fallbackFiltered(FALLBACK_TRIPS));
+      setLoadError('Live trips could not be loaded right now — showing sample trips so you can still explore.');
     } finally {
       setLoading(false);
     }
@@ -291,9 +300,44 @@ export default function Explore({
           </div>
         )}
 
+        {/* Place heading / honest unknown-place message */}
+        {activeMode === 'experiences' && placeResult?.known && (
+          <div className="mb-6">
+            <h2 className="text-xl sm:text-2xl font-display font-extrabold text-[#14181F]">Famous in {placeResult.name}</h2>
+            <p className="text-xs sm:text-sm text-white/60">
+              {placeResult.curated ? 'Hand-picked famous experiences' : 'Experiences built from our destination guide'} in {placeResult.name}, {placeResult.state} — prices are estimates.
+            </p>
+          </div>
+        )}
+        {activeMode === 'experiences' && placeResult && !placeResult.known && (
+          <div className="mb-6 px-5 py-5 rounded-3xl border border-amber-500/30 bg-amber-500/10">
+            <h2 className="text-base font-bold text-white mb-1">We don’t have experiences for “{effectiveSearch}” yet</h2>
+            <p className="text-xs text-white/60 mb-3">
+              We only show real, place-specific experiences — no dummy listings. Try one of the closest places we cover:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {placeResult.suggestions.map((sug) => (
+                <button key={sug.slug} onClick={() => setSearch(sug.name)}
+                  className="px-3.5 py-1.5 rounded-full bg-white text-[#14181F] text-xs font-bold shadow hover:bg-[#FFF1F4]">
+                  {sug.name}, {sug.state}
+                </button>
+              ))}
+              <button onClick={() => setSearch('')} className="px-3.5 py-1.5 rounded-full border border-white/25 text-white text-xs font-semibold">
+                Show popular experiences
+              </button>
+            </div>
+          </div>
+        )}
+        {activeMode === 'experiences' && !placeResult && (
+          <div className="mb-6">
+            <h2 className="text-xl sm:text-2xl font-display font-extrabold text-[#14181F]">Famous experiences across India</h2>
+            <p className="text-xs sm:text-sm text-white/60">Search any place — Shimla, Bhagalpur, Netarhat, Kanyakumari — to see what is famous there.</p>
+          </div>
+        )}
+
         {/* Content Section */}
-        {loadError && (<div className="mb-6 px-4 py-3 rounded-2xl border border-red-500/30 bg-red-500/10 text-xs text-red-300">{loadError}</div>)}
-        {loading ? (
+        {activeMode === 'trips' && loadError && (<div className="mb-6 px-4 py-3 rounded-2xl border border-red-500/30 bg-red-500/10 text-xs text-red-300">{loadError}</div>)}
+        {loading && activeMode === 'trips' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div key={i} className="h-72 bg-white/5 rounded-3xl animate-pulse" />
@@ -304,15 +348,19 @@ export default function Explore({
           experiences.length === 0 ? (
             <div className="py-20 text-center bg-[#0c111d] rounded-3xl border border-white/10 p-8">
               <Compass className="w-12 h-12 text-white/30 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-white mb-1">No experiences match your filters</h3>
+              <h3 className="text-base font-bold text-white mb-1">
+                {placeResult && !placeResult.known ? 'No experiences to show for this place yet' : 'No experiences match your filters'}
+              </h3>
               <p className="text-xs text-white/50 max-w-sm mx-auto mb-4">
-                Try searching for broader keywords like "Trek", "Camp", or "Rafting".
+                {placeResult?.known
+                  ? `Try clearing the category or raising the budget to see everything famous in ${placeResult.name}.`
+                  : 'Pick a suggested place above, or clear the search to see popular experiences.'}
               </p>
               <button
-                onClick={() => { setSearch(''); setCategory('All'); setMaxPrice(25000); }}
+                onClick={() => { setCategory('All'); setMaxPrice(25000); setDifficulty('all'); }}
                 className="btn-outline text-xs py-2 px-4 rounded-xl"
               >
-                Reset Filters
+                Clear Filters
               </button>
             </div>
           ) : (
