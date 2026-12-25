@@ -73,6 +73,10 @@ dashboard behind it.
 | ![Home](docs/screenshots/home.png) | ![Destinations](docs/screenshots/destinations.png) |
 | **AI Trip Planner** | **Admin dashboard** |
 | ![AI Trip Planner](docs/screenshots/ai-planner.png) | ![Admin dashboard](docs/screenshots/admin.png) |
+| **Explore (any Indian city)** | **Stays / Hotels** |
+| ![Explore](docs/screenshots/explore.png) | ![Stays](docs/screenshots/stays.png) |
+| **Travel Buddy matching** | |
+| ![Buddy](docs/screenshots/buddy.png) | |
 
 ## Project structure
 
