@@ -35,7 +35,7 @@ function localPlan({ destination, days, budget, travelers, interests, startCity 
   let known = planKnowledgeFor(destination);
   let closeMatchNote = '';
   let suggestions = [];
-  if (!known) {
+  if (known?.limited) {
     suggestions = suggestionsFor(destination);
     const top = suggestions[0];
     if (top && top.score >= 0.72) {
@@ -43,6 +43,7 @@ function localPlan({ destination, days, budget, travelers, interests, startCity 
       closeMatchNote = `We don’t cover “${destination}” yet, so this plan is for ${known.name} (${top.state}), the closest match we cover. `;
     }
   }
+  const limited = Boolean(known?.limited);
   const name = known ? known.name : destination.trim();
   const perDay = known ? known.perDay : 2000;
   const budgetEstimate = perDay * days * travelers;
@@ -56,7 +57,7 @@ function localPlan({ destination, days, budget, travelers, interests, startCity 
         ? `Your budget ${formatMoney(budget)} is comfortable for ${name} — close to our estimate of about ${formatMoney(budgetEstimate)} (${formatMoney(perDay)}/person/day). The split below is scaled to your budget.`
         : `Your budget ${formatMoney(budget)} is generous for ${name} — our mid-range estimate is about ${formatMoney(budgetEstimate)} (${formatMoney(perDay)}/person/day), so you can upgrade stays and activities. The split below is scaled to your budget.`;
   }
-  const places = known ? known.places : [
+  const places = known && !limited ? known.places : known ? known.places.map((x) => `${x} (suggested — limited data, verify locally)`) : [
     `Main landmark / old town of ${name} (generic suggestion — limited data)`,
     `Most famous heritage or religious site in ${name} (ask locally)`,
     `Local market and street food in ${name}`,
@@ -97,9 +98,11 @@ function localPlan({ destination, days, budget, travelers, interests, startCity 
       activities,
       stay: known ? known.stayArea : `Stay centrally in ${name} (limited data — verify stays before booking)`,
       food: known ? `Try: ${known.food[i % known.food.length]}` : 'Try the regional speciality at a well-rated local place',
-      tips: known
-        ? `Best season for ${name}: ${known.bestSeason}. Start early to beat crowds.`
-        : 'Limited data for this place — confirm timings, prices and transport locally.'
+      tips: limited
+        ? 'Limited data for this place — suggested ideas only, confirm timings, prices and transport locally.'
+        : known
+          ? `Best season for ${name}: ${known.bestSeason}. Start early to beat crowds.`
+          : 'Limited data for this place — confirm timings, prices and transport locally.'
     };
   });
   const tight = budget > 0 && budget / budgetEstimate < 0.8;
@@ -109,8 +112,8 @@ function localPlan({ destination, days, budget, travelers, interests, startCity 
   const amounts = Object.fromEntries(
     Object.entries(percentages).map(([k, v]) => [k, Math.round((estimatedBudget * v) / 100)])
   );
-  const unknownNote = !known
-    ? `Limited data: we don’t cover “${name}” yet, so places above are generic and clearly labelled, and the estimate uses a rough ${formatMoney(perDay)}/person/day. Closest places we cover well: ${suggestions.map((x) => x.name).join(', ')} — try one of those for a real place-by-place plan. `
+  const unknownNote = limited
+    ? `Limited data: we don’t have hand-verified sights for “${name}” yet, so places above are suggested ideas named for ${name} and clearly labelled — verify locally. Estimate uses a rough ${formatMoney(perDay)}/person/day. Places we cover in detail nearby in our guide: ${suggestions.map((x) => x.name).join(', ')}. `
     : '';
   return {
     mode: 'offline', provider: 'offline', destination: name, days, travelers,

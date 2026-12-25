@@ -311,9 +311,9 @@ export default function Explore({
         )}
         {activeMode === 'experiences' && placeResult && !placeResult.known && (
           <div className="mb-6 px-5 py-5 rounded-3xl border border-amber-500/30 bg-amber-500/10">
-            <h2 className="text-base font-bold text-white mb-1">We don’t have experiences for “{effectiveSearch}” yet</h2>
+            <h2 className="text-base font-bold text-white mb-1">Suggested experiences in {placeResult.name} (limited data)</h2>
             <p className="text-xs text-white/60 mb-3">
-              We only show real, place-specific experiences — no dummy listings. Try one of the closest places we cover:
+              We don’t have hand-verified famous sights for {placeResult.name} yet, so below are suggested ideas named for {placeResult.name} — verify locally. Places we cover in detail:
             </p>
             <div className="flex flex-wrap gap-2">
               {placeResult.suggestions.map((sug) => (

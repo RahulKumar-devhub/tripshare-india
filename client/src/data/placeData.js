@@ -3,8 +3,9 @@
 //
 // Exports:
 //   exploreForPlace(query)   -> { known, name, slug, state, curated, items, suggestions }
-//                               Unknown place: { known:false, items:[], suggestions:[...] }
-//                               (never dummy experiences for a place we don't cover).
+//                               Unknown place: { known:false, suggested:true, items:[6
+//                               clearly-labelled suggested ideas named for that place],
+//                               suggestions:[...] } — never empty, never fake-famous.
 //   staysForPlace(query)     -> { known, name, slug, state, curated, items, suggestions }
 //                               Items are NEVER empty: places without hand-curated
 //                               stays get clearly-labelled suggested stays
@@ -25,6 +26,8 @@
 // curated here even though it is not in the 123 catalogue yet; its stays are
 // all labelled suggested.
 import { DESTINATIONS } from './destinationsData.js';
+import { EXTRA_CITIES_A } from './extraCitiesA.js';
+import { EXTRA_CITIES_B } from './extraCitiesB.js';
 
 const img = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
 
@@ -791,6 +794,34 @@ const CURATED = {
   },
 };
 
+// Extra all-India city coverage (51 more cities with real famous sights)
+// plus Bokaro. These override generic catalogue templates where present.
+const BOKARO = {
+  name: 'Bokaro', state: 'Jharkhand', perDay: 1400, bestSeason: 'October to March',
+  description: 'Steel city of Jharkhand with City Park, Bokaro Steel Plant township and Damodar river surroundings.',
+  stayArea: 'City Centre / Sector 4', food: ['Litti chokha', 'Jharkhandi thali', 'Bokaro chaat and sweets'],
+  packing: ['Cottons', 'Walking shoes', 'Light jacket in winter'],
+  explore: [
+    ['City Park, Bokaro', 'Cultural Tours', 'Bokaro’s large landscaped City Park with lake and musical fountain area.', 299, '3 Hours', 'Easy', 4.4],
+    ['Jagannath Temple, Bokaro', 'Spiritual', 'The Jagannath temple in Sector 4, centre of Bokaro Rath Yatra.', 299, '2 Hours', 'Easy', 4.5],
+    ['Bokaro Steel Plant Township Drive', 'Cultural Tours', 'Planned sectors, wide avenues and the steel-city story of Bokaro.', 399, '3 Hours', 'Easy', 4.3],
+    ['Garga Dam & Riverside', 'Adventure', 'Dam and riverside picnic spot near Bokaro.', 499, '3 Hours', 'Easy', 4.3],
+    ['Tenughat Dam Day Trip', 'Adventure', 'The Damodar river Tenughat Dam, a popular day trip from Bokaro.', 899, '5 Hours', 'Easy', 4.5],
+    ['Bokaro Food Trail: Litti & Chaat', 'Food Experiences', 'Litti chokha, chaat and sweets around City Centre.', 499, '3 Hours', 'Easy', 4.4],
+  ],
+  stays: [
+    ['Hotel Hans Regency, Bokaro (suggested)', 'Hotel', 'City Centre', 2600, 4.1, 'Wi-Fi,Air Conditioning,Parking', 1],
+    ['Bokaro Grand Hotel (suggested)', 'Hotel', 'Sector 4', 2200, 4.0, 'Wi-Fi,Air Conditioning', 1],
+    ['Bokaro Backpackers Hostel (suggested)', 'Hostel', 'Near bus stand', 549, 4.0, 'Wi-Fi', 1],
+    ['Bokaro Family Homestay (suggested)', 'Homestay', 'Sector 9', 1500, 4.3, 'Wi-Fi,Free Breakfast', 1],
+    ['Damodar View Villa, Bokaro (suggested)', 'Villa', 'Riverside outskirts', 4200, 4.2, 'Wi-Fi,Parking,Air Conditioning', 1],
+    ['Bokaro Nature Camp (suggested)', 'Camp', 'Garga side outskirts', 1600, 4.1, 'Bonfire & BBQ,Free Breakfast', 1],
+  ],
+};
+for (const [slug, data] of Object.entries({ ...EXTRA_CITIES_A, ...EXTRA_CITIES_B, bokaro: BOKARO })) {
+  CURATED[slug] = { ...(CURATED[slug] || {}), ...data };
+}
+
 // ---------------------------------------------------------------------------
 // Place matching (exact / alias / contains, then similarity suggestions)
 // ---------------------------------------------------------------------------
@@ -849,9 +880,27 @@ function levenshtein(a, b) {
   return dp[a.length][b.length];
 }
 
+const STATE_HINTS = {
+  bokaro: ['ranchi', 'netarhat', 'deoghar', 'dhanbad'],
+  godda: ['deoghar', 'bhagalpur', 'dumka', 'ranchi'],
+  dumka: ['deoghar', 'godda', 'bhagalpur', 'ranchi'],
+  dhanbad: ['bokaro', 'ranchi', 'deoghar', 'hazaribagh'],
+  jamshedpur: ['ranchi', 'bokaro', 'hazaribagh', 'netarhat'],
+  hazaribagh: ['ranchi', 'netarhat', 'bokaro', 'deoghar'],
+  patna: ['gaya', 'bhagalpur', 'ranchi', 'deoghar'],
+  siliguri: ['darjeeling', 'gangtok', 'shillong', 'guwahati'],
+  surat: ['vadodara', 'ahmedabad', 'rajkot', 'mumbai'],
+  ajmer: ['jaipur', 'pushkar', 'udaipur', 'jodhpur'],
+  nagpur: ['jabalpur', 'raipur', 'bhopal', 'indore'],
+};
 export function suggestionsFor(query, limit = 4) {
   const q = normalizePlace(query);
   if (!q) return [];
+  const hinted = STATE_HINTS[q.replace(/\s+/g, '-') ] || STATE_HINTS[q];
+  if (hinted) {
+    return hinted.filter((slug) => placeMeta(slug)).slice(0, limit)
+      .map((slug) => { const m = placeMeta(slug); return { name: m.short, slug, state: m.state, score: 1 }; });
+  }
   const scored = ALL_SLUGS.map((slug) => {
     const m = placeMeta(slug);
     const candidates = [normalizePlace(m.short), normalizePlace(m.name),
@@ -986,10 +1035,20 @@ function exploreItems(meta) {
   }));
 }
 
+function unknownMeta(query) {
+  const city = titleCase(String(query || '').trim().slice(0, 60)) || 'Your Destination';
+  return { slug: slugify(city) || 'unknown', name: city, short: city, state: 'India', category: 'City', tags: [], description: `the best-known sights and local life of ${city}`, perDay: 1600, bestSeason: 'October to March', image: null, curated: false };
+}
+
 export function exploreForPlace(query) {
   const slug = matchSlug(query);
   if (!slug) {
-    return { known: false, name: titleCase(query || ''), slug: null, state: null, curated: false, items: [], suggestions: suggestionsFor(query) };
+    const meta = unknownMeta(query);
+    const items = exploreItems(meta).map((i) => ({
+      ...i, isSuggested: true, isCurated: false,
+      description: `Suggested idea for ${meta.short} (limited data — verify locally): ${i.description}`,
+    }));
+    return { known: false, suggested: true, name: meta.short, slug: null, state: null, curated: false, items, suggestions: suggestionsFor(query) };
   }
   const meta = placeMeta(slug);
   return {
@@ -1085,7 +1144,19 @@ const ARCH_PACKING = {
 
 export function planKnowledgeFor(query) {
   const slug = matchSlug(query);
-  if (!slug) return null;
+  if (!slug) {
+    const meta = unknownMeta(query);
+    return {
+      name: meta.short, slug: null, state: 'India', curated: false, limited: true, suggested: true,
+      perDay: meta.perDay, bestSeason: meta.bestSeason,
+      stayArea: `Central ${meta.short}, near the main market / bus stand (limited data — verify stays)`,
+      stay: `Central ${meta.short}, near the main market / bus stand (limited data — verify stays)`,
+      food: ARCH_FOOD.city,
+      places: exploreForPlace(query).items.map((i) => i.title),
+      packing: ARCH_PACKING.city,
+      description: meta.description,
+    };
+  }
   const meta = placeMeta(slug);
   const c = CURATED[slug] || {};
   const arch = archetype(meta);

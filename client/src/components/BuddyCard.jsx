@@ -145,7 +145,7 @@ export default function BuddyCard({
               fontSize: '0.85rem',
               fontWeight: 800,
               fontFamily: 'var(--font-display)',
-              color: '#ffffff'
+              color: '#14181F'
             }}>
               {compatibility}%
             </div>

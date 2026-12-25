@@ -26,10 +26,13 @@ const matchBuddies = async (req, res) => {
     const userQuery = currentUserId ? { _id: { $ne: currentUserId } } : {};
     // Public matching: NEVER select email/phone — contact details are only
     // shared after both users connect through the app, not in match results.
-    const allUsers = await User.find(userQuery).select(
+    const allUsersRaw = await User.find(userQuery).select(
       'fullName city bio profileImage travelStyle interests budgetLevel adventureLevel accommodationPref transportPref groupPreference destinationsVisited bucketList verified socialLinks createdAt'
     );
 
+    // Never show QA/test accounts in production buddy matching.
+    const allUsers = allUsersRaw.filter((u) => !/^(qa|test|tester|demo user|admin)(\s|$)/i.test(String(u.fullName || '').trim())
+      && !/\bqa tester\b|\btest user\b/i.test(String(u.fullName || '')));
     // 2. Fetch active trips to see who is travelling where
     const activeTrips = await Trip.find({ status: 'active' }).populate('organizer', 'fullName city profileImage');
 

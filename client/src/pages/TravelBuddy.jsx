@@ -189,8 +189,10 @@ function scoreBuddies(list, criteria) {
 
 // If the API returns fewer than 8 people, top the pool up with the sample
 // buddies (deduped by name) so re-ranking always has variety to show.
+const isTestUser = (b) => /^(qa|test|tester|demo user|admin)(\s|$)/i.test(String((b.user || b).fullName || (b.user || b).name || '').trim())
+  || /\bqa tester\b|\btest user\b/i.test(String((b.user || b).fullName || (b.user || b).name || ''));
 function mergeBuddyPool(apiList) {
-  const list = Array.isArray(apiList) ? apiList : [];
+  const list = (Array.isArray(apiList) ? apiList : []).filter((b) => !isTestUser(b));
   if (list.length >= 8) return list;
   const seen = new Set(list.map((b) => norm((b.user || b).fullName || (b.user || b).name)));
   const extras = [...FALLBACK_BUDDIES, ...EXTRA_SAMPLE_BUDDIES]
@@ -539,6 +541,11 @@ export default function TravelBuddy({
                 Sorted by dynamic synergy score
               </span>
             </div>
+            {matchCriteria.destination.trim() && matchedBuddies.length > 0 && !matchedBuddies.some((b) => b._destPts >= 35) && (
+              <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-3 mb-6">
+                No traveller is heading to {matchCriteria.destination.trim()} yet — showing closest matches by budget, activity and style. Post your trip so {matchCriteria.destination.trim()} travellers can find you.
+              </p>
+            )}
 
             {loading && matchedBuddies.length === 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
