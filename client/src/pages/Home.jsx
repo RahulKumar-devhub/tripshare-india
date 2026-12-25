@@ -147,6 +147,10 @@ export default function Home({
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/40 to-black/65" />
+        <div className="ts-hero-orb" style={{ width: 380, height: 380, left: '6%', top: '12%', background: '#FF3355' }} />
+        <div className="ts-hero-orb" style={{ width: 300, height: 300, right: '8%', top: '30%', background: '#f97316', animationDelay: '-4s' }} />
+        <div className="ts-float-chip hidden lg:flex absolute left-[7%] bottom-[26%] z-10 items-center gap-2 bg-white/90 backdrop-blur rounded-2xl px-4 py-3 shadow-2xl text-sm font-bold text-[#14181F]">123 destinations<span className="text-[#FF3355]">across India</span></div>
+        <div className="ts-float-chip hidden lg:flex absolute right-[7%] bottom-[38%] z-10 items-center gap-2 bg-white/90 backdrop-blur rounded-2xl px-4 py-3 shadow-2xl text-sm font-bold text-[#14181F]" style={{ animationDelay: '-2s' }}>Find your<span className="text-[#FF3355]">travel buddy</span></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-36 pb-40 text-center">
           <div data-hero-reveal className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 border border-white/30 text-sm font-semibold text-white mb-6 backdrop-blur-md">
             <Sparkles className="w-4 h-4" />

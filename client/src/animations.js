@@ -177,7 +177,7 @@ function cardTilt() {
       const r = card.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width - 0.5;
       const py = (e.clientY - r.top) / r.height - 0.5;
-      ry(px * 7); rx(-py * 7); ty(-6);
+      ry(px * 11); rx(-py * 11); ty(-8); card.style.setProperty('--mx', ((px + 0.5) * 100) + '%'); card.style.setProperty('--my', ((py + 0.5) * 100) + '%');
     });
     card.addEventListener('pointerleave', () => { rx(0); ry(0); ty(0); });
   });
@@ -220,6 +220,24 @@ function cursorGlowInit() {
   window.addEventListener('pointermove', (e) => { xTo(e.clientX); yTo(e.clientY); }, { passive: true });
 }
 
+function scrollProgress() {
+  if (document.getElementById('ts-scroll-progress')) return;
+  const bar = document.createElement('div'); bar.id = 'ts-scroll-progress';
+  document.body.appendChild(bar);
+  gsap.to(bar, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
+}
+function heroMouseParallax() {
+  const hero = document.querySelector('[data-hero-parallax]')?.closest('section');
+  if (!hero || hero.dataset.tsMouse || !finePointer()) return;
+  hero.dataset.tsMouse = '1';
+  const orbs = hero.querySelectorAll('.ts-hero-orb');
+  hero.addEventListener('pointermove', (e) => {
+    const r = hero.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
+    orbs.forEach((o, i) => gsap.to(o, { x: px * (30 + i * 25), duration: 0.8, ease: 'power3.out', overwrite: 'auto' }));
+    gsap.to(hero.querySelector('h1'), { x: px * 10, y: py * 6, duration: 0.8, ease: 'power3.out', overwrite: 'auto' });
+  });
+}
 function pageTransition() {
   const main = document.querySelector('main');
   if (!main) return;
@@ -236,6 +254,8 @@ const api = {
     pruneStaleTriggers();
     pageTransition();
     cursorGlowInit();
+    scrollProgress();
+    heroMouseParallax();
     revealHero();
     heroParallax();
     cardTilt();

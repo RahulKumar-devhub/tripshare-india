@@ -457,3 +457,18 @@ main button:active { transform: scale(0.98); }
 @media (hover:hover) and (pointer:fine) { .ts-card:hover img { transform: scale(1.07); } }
 #ts-cursor-glow { position: fixed; width: 340px; height: 340px; border-radius: 50%; pointer-events: none; z-index: 1; background: radial-gradient(circle, rgba(255,51,85,.10), transparent 65%); transform: translate(-50%,-50%); mix-blend-mode: multiply; }
 @media (prefers-reduced-motion: reduce) { .ts-marquee-track, .ts-skeleton::after { animation: none; } #ts-cursor-glow { display:none; } }
+
+/* --- Obvious premium motion (2026-12-25 night) --- */
+#ts-scroll-progress{position:fixed;top:0;left:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#FF3355,#f97316,#eab308);z-index:9999;pointer-events:none}
+.ts-hero-orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;pointer-events:none;animation:ts-orb 9s ease-in-out infinite alternate}
+@keyframes ts-orb{from{transform:translate(0,0) scale(1)}to{transform:translate(60px,-40px) scale(1.25)}}
+.ts-float-chip{animation:ts-float 4.5s ease-in-out infinite}
+@keyframes ts-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.ts-card{position:relative}
+.ts-card::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.28),transparent 45%)}
+@media(hover:hover) and (pointer:fine){.ts-card:hover::after{opacity:1}.ts-card:hover{box-shadow:0 24px 50px rgba(20,24,31,.22)}}
+.ts-btn,.btn-saffron{position:relative;overflow:hidden}
+.ts-btn::before,.btn-saffron::before{content:'';position:absolute;top:0;left:-80%;width:50%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);transition:left .6s ease}
+.ts-btn:hover::before,.btn-saffron:hover::before{left:130%}
+.ts-marquee-track{animation-duration:20s}
+@media(prefers-reduced-motion:reduce){.ts-hero-orb,.ts-float-chip{animation:none}#ts-scroll-progress{display:none}}
