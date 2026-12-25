@@ -7,6 +7,7 @@ import {
 import { experiencesAPI, savedAPI, formatMoney, formatDate, formatRating } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { FALLBACK_EXPERIENCES } from '../data/fallbackData';
+import { exploreForPlace } from '../data/placeData';
 
 export default function ExperienceDetail({
   experienceId,
@@ -30,12 +31,19 @@ export default function ExperienceDetail({
   const loadExperience = async () => {
     setLoading(true);
     // Sample experiences render instantly / in demo mode; API data wins.
-    const sample = FALLBACK_EXPERIENCES.find((e) => e._id === experienceId);
+    let sample = FALLBACK_EXPERIENCES.find((e) => e._id === experienceId);
+    // Place-data experiences (place-exp-<slug>-<n>) resolve locally.
+    if (!sample && String(experienceId).startsWith('place-exp-')) {
+      const slug = String(experienceId).replace('place-exp-', '').replace(/-\d+$/, '');
+      sample = exploreForPlace(slug.replace(/-/g, ' ')).items.find((e) => e._id === experienceId)
+        || exploreForPlace(slug).items.find((e) => e._id === experienceId);
+    }
     if (sample) {
       setExperience(sample);
       setSelectedImage(sample.image);
     }
     try {
+      if (sample) { setLoading(false); return; }
       const res = await experiencesAPI.getById(experienceId);
       if (res.success && res.event) {
         setExperience(res.event);
